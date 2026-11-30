@@ -217,16 +217,16 @@ export function plantGarden(form, shapes, splats, rng) {
     );
   }
   const shrubs = [
-    [-6.15, -1.69, 1.25],
+    [-6.56, -2.08, 1.15],
     [-5.36, -3.4, 1.1],
-    [-3.14, -3.68, 1.1],
+    [-3.48, -3.75, 1.02],
     [1.98, -3.7, 0.95],
     [5.66, -1.9, 1.15],
     [6.15, 0.14, 0.8],
-    [-6.02, 1.12, 1.15],
+    [-6.93, 0.42, 0.65],
     [-0.45, 3.65, 0.72],
     [4.11, 2.96, 0.83],
-    [-4.62, 3.24, 0.73],
+    [-3.95, 3.32, 0.67],
   ];
   for (let i = 0; i < shrubs.length; i++) {
     const [x, z, s] = shrubs[i];
@@ -276,7 +276,7 @@ export function plantGarden(form, shapes, splats, rng) {
     [3.96, -3.1, 0.8],
     [5.67, -2.5, 0.61],
     [5.46, 1.96, 0.62],
-    [-5.94, 1.3, 0.47],
+    [-6.91, 0.27, 0.39],
     [1.32, 3.69, 0.46],
     [-0.91, -3.65, 0.61],
   ]) {
@@ -295,6 +295,8 @@ export function plantGarden(form, shapes, splats, rng) {
     );
   }
   function grassBlade(px, pz, h, lean, angle, width, color) {
+    // Leave room at the bridge landing for the bucket and the keeper’s turn.
+    if (Math.hypot((px + 5.65) / 1.6, (pz - 1.8) / 1.45) < 1) return;
     const ground = form.height(px, pz) - 0.02;
     const dx = Math.cos(angle),
       dz = Math.sin(angle);
@@ -330,7 +332,7 @@ export function plantGarden(form, shapes, splats, rng) {
   // Their own seed keeps the original garden and its koi templates reproducible.
   const meadow = randomFrom(Math.round(form.phase * 1000));
   for (const [x, z] of [
-    [-6.3, 1.9], [-4.2, 2.9], [-2.5, 3.7], [0.75, 3.85],
+    [-6.92, 0.65], [-3.85, 3.03], [-2.5, 3.7], [0.75, 3.85],
     [2.85, 3.42], [5.2, 2.55], [6.18, 0.8],
   ]) {
     for (let i = 0; i < 8; i++) {

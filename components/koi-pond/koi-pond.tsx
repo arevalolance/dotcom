@@ -8,6 +8,7 @@ import type { createWorld } from "./scene/world";
 import styles from "./pond.module.css";
 
 const StudioDialog = dynamic(() => import("./studio-dialog"), { ssr: false });
+const bucketSeenKey = "pond.bucket.seen";
 type World = ReturnType<typeof createWorld>;
 type PondState =
   | { kind: "loading" }
@@ -26,6 +27,7 @@ export default function KoiPond() {
     width: number;
   } | null>(null);
   const [studio, setStudio] = useState(false);
+  const [hint, setHint] = useState<"new" | "available" | "dismissed">("new");
   const [pages, setPages] = useState<(number | null)[]>([null]);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<PondState>({ kind: "loading" });
@@ -39,7 +41,26 @@ export default function KoiPond() {
     timer.current = setTimeout(() => setNote(""), 3500);
   }, []);
 
+  function enableBucketHint() {
+    if (hint === "dismissed") setHint("available");
+  }
+
+  const openStudio = useCallback(() => {
+    setHint("available");
+    setStudio(true);
+    try {
+      localStorage.setItem(bucketSeenKey, "1");
+    } catch {
+      // The hint can still be dismissed for this visit if storage is disabled.
+    }
+  }, []);
+
   useEffect(() => {
+    try {
+      if (localStorage.getItem(bucketSeenKey)) setHint("available");
+    } catch {
+      // First-time guidance also works without browser storage.
+    }
     const section = sectionRef.current;
     if (!section) return;
     const observer = new IntersectionObserver(
@@ -56,7 +77,7 @@ export default function KoiPond() {
       if (location.hash === "#studio") {
         section?.scrollIntoView({ block: "center" });
         setNearby(true);
-        setStudio(true);
+        openStudio();
       }
     }
     checkStudioLink();
@@ -66,7 +87,17 @@ export default function KoiPond() {
       window.removeEventListener("hashchange", checkStudioLink);
       clearTimeout(timer.current);
     };
-  }, []);
+  }, [openStudio]);
+
+  useEffect(() => {
+    if (!bucket || studio) return;
+    function dismissHint(event: KeyboardEvent) {
+      if (event.key === "Escape" && !event.defaultPrevented)
+        setHint("dismissed");
+    }
+    document.addEventListener("keydown", dismissHint);
+    return () => document.removeEventListener("keydown", dismissHint);
+  }, [bucket, studio]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -157,12 +188,17 @@ export default function KoiPond() {
               top: bucket.y + "%",
               width: bucket.width + "%",
             }}
-            aria-label="Design a koi"
+            aria-labelledby="koi-bucket-label"
             aria-haspopup="dialog"
             aria-expanded={studio}
-            onClick={() => setStudio(true)}
+            data-hint={hint}
+            onPointerEnter={enableBucketHint}
+            onFocus={enableBucketHint}
+            onClick={openStudio}
           >
-            <span className={styles.bucketLabel}>Design a koi</span>
+            <span id="koi-bucket-label" className={styles.bucketLabel}>
+              Design your own koi
+            </span>
           </button>
         )}
         {!ready && (

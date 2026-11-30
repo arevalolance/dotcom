@@ -60,36 +60,40 @@
 }
 .bucketLabel {
   position: absolute;
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%);
   white-space: nowrap;
-  top: 100%;
-  left: 50%;
-  transform: translateX(-50%);
-  background: #293b2e;
-  color: #fff7dc;
-  border-radius: 5px;
-  padding: 3px 7px;
+  background: #fff5dc;
+  color: #41352b;
+  border: 1px solid #816943;
+  border-radius: 6px;
+  box-shadow: 0 2px 3px #3b342d38;
+  padding: 5px 9px;
   font-size: 12px;
+  font-weight: 600;
   line-height: 1.4;
-  opacity: 0;
-  pointer-events: none;
+  visibility: hidden;
 }
-.bucket:focus-visible .bucketLabel {
-  opacity: 1;
-  pointer-events: auto;
+.bucketLabel::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -4px;
+  width: 7px;
+  height: 7px;
+  background: inherit;
+  border: inherit;
+  border-width: 0 0 1px 1px;
+  transform: translateY(-50%) rotate(45deg);
+}
+.bucket[data-hint="new"] .bucketLabel,
+.bucket[data-hint="available"]:focus-visible .bucketLabel {
+  visibility: visible;
 }
 @media (hover: hover) {
-  .bucket:hover .bucketLabel {
-    opacity: 1;
-    pointer-events: auto;
-  }
-}
-@media (hover: none) {
-  .bucketLabel {
-    opacity: 1;
-    pointer-events: auto;
-    top: 50%;
-    left: 100%;
-    transform: translateY(-50%);
+  .bucket[data-hint="available"]:hover .bucketLabel {
+    visibility: visible;
   }
 }
 @media (prefers-reduced-motion: reduce) {
