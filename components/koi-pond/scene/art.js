@@ -199,7 +199,7 @@ export class Splats {
     this.scales.push(sx, sy, sz);
     this.colors.push(channel(c, 16), channel(c, 8), c & 255);
   }
-  mesh(bendTail = false) {
+  mesh({ bendTail = false, wind } = {}) {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute(
       "position",
@@ -226,19 +226,55 @@ export class Splats {
       new THREE.InstancedBufferAttribute(new Uint8Array(this.colors), 3, true),
     );
     g.instanceCount = this.centers.length / 3;
+    if (wind) {
+      g.setAttribute(
+        "plantWind",
+        new THREE.InstancedBufferAttribute(new Float32Array(wind), 3),
+      );
+    }
     const mat = new THREE.ShaderMaterial({
-      uniforms: { tailPhase: { value: 0 }, tailMotion: { value: 1 } },
+      defines: wind ? { PLANT_WIND: 1 } : {},
+      uniforms: {
+        tailPhase: { value: 0 },
+        tailMotion: { value: 1 },
+        ...(wind && { breezeTime: { value: 0 } }),
+      },
       vertexShader: `
         attribute vec3 center, radii, pigment, crossTerms;
         uniform float tailPhase, tailMotion;
+        #ifdef PLANT_WIND
+          attribute vec3 plantWind;
+          uniform float breezeTime;
+          // A broad gust travels across the bank. Shorter eddies ripple through
+          // nearby sprays of leaves and reverse as the gust releases them.
+          vec2 windAt(vec3 p, float response) {
+            vec2 direction = vec2(.932, .362);
+            vec2 across = vec2(-direction.y, direction.x);
+            float distanceAlong = dot(p.xz, direction);
+            float front = breezeTime * .91 - distanceAlong * .59;
+            float gust = smoothstep(-.7, .9, sin(front + .56 * sin(.47 * front + .28 * p.z)));
+            float branch = breezeTime * 1.47 - distanceAlong * .53 - p.y * .48;
+            float rustle = breezeTime * (2.1 * response) - distanceAlong * 2.3 + p.z * 1.3;
+            float bend = .08 + .78 * gust + .28 * sin(branch) + (.10 + .17 * gust) * sin(rustle);
+            float turn = .18 * sin(branch * .8 + p.x * .49) + .10 * gust * cos(rustle);
+            return (direction * bend + across * turn) * smoothstep(0., 1., breezeTime);
+          }
+        #endif
         varying vec2 local;
         varying vec3 ink;
         void main() {
           vec3 p=center;
           ${bendTail ? "float along=clamp((p.x+.35)/1.14,0.,1.);p.z+=tailMotion*sin(tailPhase-along*4.)*along*along*.105;" : ""}
-          vec4 mv = modelViewMatrix * vec4(p,1.);
           vec3 rx = vec3(modelViewMatrix[0].x,modelViewMatrix[1].x,modelViewMatrix[2].x);
           vec3 ry = vec3(modelViewMatrix[0].y,modelViewMatrix[1].y,modelViewMatrix[2].y);
+          #ifdef PLANT_WIND
+            vec2 breeze = windAt(center, plantWind.z);
+            p.xz += breeze * plantWind.x;
+            vec2 shear = breeze * plantWind.y;
+            rx.y += dot(rx.xz, shear);
+            ry.y += dot(ry.xz, shear);
+          #endif
+          vec4 mv = modelViewMatrix * vec4(p,1.);
           vec3 diag=radii*radii;
           mat3 cov=mat3(diag.x,crossTerms.x,crossTerms.y,crossTerms.x,diag.y,crossTerms.z,crossTerms.y,crossTerms.z,diag.z);
           float a=dot(rx,cov*rx), b=dot(rx,cov*ry), c=dot(ry,cov*ry);

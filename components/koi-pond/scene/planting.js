@@ -1,4 +1,4 @@
-import { TAU, clamp, fromRamp, tint, Shapes, Splats } from "./art.js";
+import { TAU, clamp, fromRamp, tint, randomFrom, Shapes, Splats } from "./art.js";
 import { rock, WATER } from "./terrain.js";
 
 const maple = [
@@ -188,9 +188,34 @@ function lily(shapes, splats, rng, x, z, flower) {
   splats.add(x, y + 0.09, z, 0.032, 0.02, 0.03, 0xffc45c);
 }
 export function plantGarden(form, shapes, splats, rng) {
-  tree(shapes, splats, rng, form, -5.22, -2.72, 1.0);
-  tree(shapes, splats, rng, form, 4.55, -2.96, 1.02, true);
-  tree(shapes, splats, rng, form, 0.05, -3.88, 0.61, true);
+  const plants = new Splats(),
+    wind = [];
+  // Store bend and its slope at each splat's height. Roots have zero travel;
+  // the slope also tilts the long, thin splats that make up a grass blade.
+  function setBendWeights(ground, flexibility, response) {
+    for (let i = wind.length; i < plants.centers.length; i += 3) {
+      const height = Math.max(0, plants.centers[i + 1] - ground);
+      wind.push(
+        flexibility * height * height,
+        2 * flexibility * height,
+        response,
+      );
+    }
+  }
+  for (const [x, z, size, evergreen] of [
+    [-5.22, -2.72, 1, false],
+    [4.55, -2.96, 1.02, true],
+    [0.05, -3.88, 0.61, true],
+  ]) {
+    const wood = new Shapes();
+    tree(wood, plants, rng, form, x, z, size, evergreen);
+    wood.splatInto(plants, 0.185);
+    setBendWeights(
+      form.height(x, z),
+      (evergreen ? 0.019 : 0.027) / size,
+      evergreen ? 0.72 : 0.9,
+    );
+  }
   const shrubs = [
     [-6.15, -1.69, 1.25],
     [-5.36, -3.4, 1.1],
@@ -206,7 +231,7 @@ export function plantGarden(form, shapes, splats, rng) {
   for (let i = 0; i < shrubs.length; i++) {
     const [x, z, s] = shrubs[i];
     shrub(
-      splats,
+      plants,
       rng,
       form,
       x,
@@ -216,6 +241,7 @@ export function plantGarden(form, shapes, splats, rng) {
         ? [0x666334, 0x8d8136, 0xb39b40, 0xc5ab45, 0xd9bc5e]
         : bush,
     );
+    setBendWeights(form.height(x, z), 0.53 / s, 1.45);
   }
 
   // Boulders emerge in groups, leaving breaks of exposed moss at the waterline.
@@ -268,6 +294,20 @@ export function plantGarden(form, shapes, splats, rng) {
       true,
     );
   }
+  function grassBlade(px, pz, h, lean, angle, width, color) {
+    const ground = form.height(px, pz) - 0.02;
+    const dx = Math.cos(angle),
+      dz = Math.sin(angle);
+    const blade = new Shapes();
+    blade.tri(
+      [px - dz * width, ground, pz + dx * width],
+      [px + dz * width, ground, pz - dx * width],
+      [px + lean * dx, ground + h, pz + lean * dz],
+      color,
+    );
+    blade.splatInto(plants, 0.095);
+    setBendWeights(ground, 0.54 / h, 2.8);
+  }
   for (let i = 0; i < 115; i++) {
     const t = rng() * TAU,
       r = form.shore(t) + 0.26 + rng() * 0.43,
@@ -279,17 +319,34 @@ export function plantGarden(form, shapes, splats, rng) {
         lean = 0.04 + rng() * 0.15,
         px = x + (rng() - 0.5) * 0.21,
         pz = z + (rng() - 0.5) * 0.21,
-        py = form.height(px, pz),
         h = (0.09 + rng() * 0.18) * (tall ? 1.8 : 1);
-      const w = 0.015 + rng() * 0.018,
-        dx = Math.cos(a) * w,
-        dz = Math.sin(a) * w;
-      shapes.tri(
-        [px - dz, py - 0.02, pz + dx],
-        [px + dz, py - 0.02, pz - dx],
-        [px + lean * Math.cos(a), py + h, pz + lean * Math.sin(a)],
+      grassBlade(
+        px, pz, h + 0.02, lean, a, 0.015 + rng() * 0.018,
         tint(tall ? 0x87994e : 0x97a44f, 0.76 + rng() * 0.42),
       );
+    }
+  }
+  // A few taller tufts let the passing wind read against the low bank moss.
+  // Their own seed keeps the original garden and its koi templates reproducible.
+  const meadow = randomFrom(Math.round(form.phase * 1000));
+  for (const [x, z] of [
+    [-6.3, 1.9], [-4.2, 2.9], [-2.5, 3.7], [0.75, 3.85],
+    [2.85, 3.42], [5.2, 2.55], [6.18, 0.8],
+  ]) {
+    for (let i = 0; i < 8; i++) {
+      const tx = x + (meadow() - 0.5) * 1.12,
+        tz = z + (meadow() - 0.5) * 0.45;
+      if (form.dist(tx, tz) < 0.35) continue;
+      const bearing = 0.5 + (meadow() - 0.5) * 2.4;
+      const height = 0.22 + meadow() * 0.22;
+      for (let j = 0; j < 6; j++) {
+        const spread = j / 5 - 0.5, h = height * (0.8 + meadow() * 0.35);
+        grassBlade(
+          tx + spread * 0.09, tz + (meadow() - 0.5) * 0.06,
+          h, h * (0.34 + meadow() * 0.37), bearing + spread * 3.9, 0.026,
+          tint(j % 3 === 0 ? 0xaab062 : 0x798c48, 0.89 + meadow() * 0.19),
+        );
+      }
     }
   }
   for (const [x, z] of [
@@ -325,6 +382,7 @@ export function plantGarden(form, shapes, splats, rng) {
       tint(rng() > 0.45 ? 0xe68440 : 0xc4522d, 0.9 + rng() * 0.21),
     );
   }
+  return plants.mesh({ wind });
 }
 
 export function bridgeAndPath(form, shapes, splats, rng) {

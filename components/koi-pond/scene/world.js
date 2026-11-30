@@ -4,7 +4,7 @@ import { landform, buildTerrain, createWater, WATER } from "./terrain.js";
 import { plantGarden, bridgeAndPath, driftingLeaves } from "./planting.js";
 import { pondLife } from "./koi.js";
 
-function lightField(renderer, cloud, water) {
+function lightField(renderer, clouds, water) {
   const size = 1536;
   const target = new THREE.WebGLRenderTarget(size, size);
   target.depthTexture = new THREE.DepthTexture(
@@ -17,7 +17,7 @@ function lightField(renderer, cloud, water) {
   sun.lookAt(0, 0, 0);
   sun.updateMatrixWorld();
   const lightScene = new THREE.Scene();
-  lightScene.add(cloud);
+  lightScene.add(...clouds);
   renderer.setRenderTarget(target);
   renderer.render(lightScene, sun);
   renderer.setRenderTarget(null);
@@ -41,10 +41,9 @@ function lightField(renderer, cloud, water) {
       }
       return s*.25;
     }`;
-  for (const [mesh, pos, needle] of [
-    [cloud, "center", "ink*(.95+.05*g)"],
-    [water, "position", "vec4(c,1.)"],
-  ]) {
+  for (const mesh of [...clouds, water]) {
+    const pos = mesh === water ? "position" : "center";
+    const needle = mesh === water ? "vec4(c,1.)" : "ink*(.95+.05*g)";
     const mat = mesh.material;
     Object.assign(mat.uniforms, uniforms);
     mat.vertexShader =
@@ -55,7 +54,7 @@ function lightField(renderer, cloud, water) {
         (m) => m + "sunPosition=sunMatrix*modelMatrix*vec4(" + pos + ",1.);",
       );
     const replacement =
-      mesh === cloud
+      mesh !== water
         ? "ink*(.95+.05*g)*mix(vec3(.82,.85,.86),vec3(1.),sunlight())"
         : "vec4(c*mix(vec3(.63,.76,.77),vec3(1.),sunlight()),1.)";
     mat.fragmentShader =
@@ -94,25 +93,26 @@ export function createWorld(canvas, savedDesigns, onFeed, onRelease) {
     splats = new Splats();
   const form = landform(seed);
   buildTerrain(form, shapes, splats, rng);
-  plantGarden(form, shapes, splats, rng);
+  const foliage = plantGarden(form, shapes, splats, rng);
   const bridgePosition = bridgeAndPath(form, shapes, splats, rng);
   shapes.splatInto(splats, 0.185);
-  // Include the canopy overhang and shoreline in the initial framing of every seed.
-  footprint.makeEmpty();
-  for (let i = 0; i < splats.centers.length; i += 3) {
-    const x = splats.centers[i],
-      z = splats.centers[i + 2];
-    const rx = splats.scales[i] * 1.7,
-      rz = splats.scales[i + 2] * 1.7;
-    footprint.min.x = Math.min(footprint.min.x, x - rx);
-    footprint.max.x = Math.max(footprint.max.x, x + rx);
-    footprint.min.y = Math.min(footprint.min.y, z - rz);
-    footprint.max.y = Math.max(footprint.max.y, z + rz);
+  const cloud = splats.mesh();
+  // Fit the same rest-pose bounds for every frame, including the tree overhang.
+  for (const mesh of [cloud, foliage]) {
+    const centers = mesh.geometry.getAttribute("center");
+    const radii = mesh.geometry.getAttribute("radii");
+    for (let i = 0; i < centers.count; i++) {
+      const x = centers.getX(i), z = centers.getZ(i);
+      const rx = radii.getX(i) * 1.7, rz = radii.getZ(i) * 1.7;
+      footprint.min.x = Math.min(footprint.min.x, x - rx);
+      footprint.max.x = Math.max(footprint.max.x, x + rx);
+      footprint.min.y = Math.min(footprint.min.y, z - rz);
+      footprint.max.y = Math.max(footprint.max.y, z + rz);
+    }
   }
   const center = footprint.getCenter(new THREE.Vector2());
   camera.position.set(center.x, 20, center.y);
   camera.lookAt(center.x, 0, center.y);
-  const cloud = splats.mesh();
   const water = createWater(form);
   const pond = pondLife(form, rng, {
     bridgePosition,
@@ -120,9 +120,10 @@ export function createWorld(canvas, savedDesigns, onFeed, onRelease) {
     onRelease,
   });
   const leaves = driftingLeaves(form, rng);
-  const shadows = lightField(renderer, cloud, water);
+  leaves.update(0);
+  const shadows = lightField(renderer, [cloud, foliage], water);
   const garden = new THREE.Group();
-  garden.add(water, cloud, pond.group, leaves.mesh);
+  garden.add(water, cloud, foliage, pond.group, leaves.mesh);
   scene.add(garden);
   for (const design of savedDesigns) pond.putDesign(design, false);
   pond.update(0, 0);
@@ -150,6 +151,7 @@ export function createWorld(canvas, savedDesigns, onFeed, onRelease) {
   resize.observe(stage);
   size();
   let worldTime = 0,
+    breezeTime = 0,
     lastTime = 0,
     animation;
   function frame(now) {
@@ -157,7 +159,11 @@ export function createWorld(canvas, savedDesigns, onFeed, onRelease) {
     lastTime = now;
     worldTime += dt;
     water.material.uniforms.time.value = worldTime;
-    leaves.update(worldTime);
+    if (!motionPreference.matches) {
+      breezeTime += dt;
+      foliage.material.uniforms.breezeTime.value = breezeTime;
+      leaves.update(breezeTime);
+    }
     pond.update(worldTime, dt);
     renderer.render(scene, camera);
     animation = requestAnimationFrame(frame);
