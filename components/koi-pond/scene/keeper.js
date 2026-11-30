@@ -12,6 +12,47 @@ function ringPoint(r, y, i, n, depth = 1) {
   const angle = (TAU * i) / n;
   return [Math.cos(angle) * r, y, Math.sin(angle) * r * depth];
 }
+// A small patch of light in the garden's pixel grid, fitted to the wooden rim.
+function bucketAura(rim, depth) {
+  const material = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { time: { value: 0 } },
+    vertexShader: `
+      varying vec2 p;
+      void main() {
+        p = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }`,
+    fragmentShader: `
+      uniform float time;
+      varying vec2 p;
+      void main() {
+        float edge = length(p) - 1.;
+        if (edge <= 0.) discard;
+        // Let the outer haze lean to one side as the wisps drift past.
+        vec2 haze = p - vec2(-.07, .13) * smoothstep(0., .55, edge);
+        float angle = atan(haze.y, haze.x);
+        float drift = .65 * sin(3. * angle + .8 * time);
+        float wisp = .5 + .5 * sin(7. * angle + drift - 1.5 * time + 4. * edge);
+        float veil = .5 + .5 * sin(4. * angle - drift + 1.1 * time);
+        float width = .10 + .28 * wisp * wisp + .12 * veil;
+        float distanceFromRim = max(length(haze) - 1., 0.);
+        float blur = exp(-pow(distanceFromRim / width, 2.));
+        float alpha = blur * (.24 + .37 * wisp + .13 * veil)
+                    * (1. - smoothstep(.58, .8, edge));
+        vec3 amber = vec3(1., .69, .32);
+        vec3 cream = vec3(1., .94, .72);
+        gl_FragColor = vec4(mix(amber, cream, blur * (.55 + .4 * veil)), alpha);
+      }`,
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), material);
+  mesh.name = "Bucket aura";
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.scale.set(rim, rim * depth, 1);
+  return mesh;
+}
+
 function makeBucket() {
   const n = 20,
     depth = 1.22,
@@ -108,8 +149,10 @@ function makeBucket() {
   tub.name = "Wooden bucket";
   bail.name = "Bamboo handle";
   bail.position.y = 0.39;
-  tub.add(wood, liquid, bail);
-  return { tub, liquid, bail };
+  const aura = bucketAura(rim, depth);
+  aura.position.y = top - 0.02;
+  tub.add(wood, liquid, bail, aura);
+  return { tub, liquid, bail, aura };
 }
 
 // Fade the keeper on the garden’s pixel grid as he arrives and leaves.
@@ -364,7 +407,7 @@ export function makeKeeper() {
   spine.add(solid(makeJacket));
   head.position.set(0, 0.716, 0.023);
   head.add(solid(makeHead));
-  const { tub, liquid, bail } = makeBucket();
+  const { tub, liquid, bail, aura } = makeBucket();
   root.add(tub);
   const arms = [],
     legs = [];
@@ -554,5 +597,5 @@ export function makeKeeper() {
       );
     }
   }
-  return { root, tub, liquid, pose };
+  return { root, tub, liquid, aura, pose };
 }

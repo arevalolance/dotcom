@@ -187,6 +187,7 @@ export function keeperReleases(
   }
   function begin() {
     current = queue.shift();
+    keeper.aura.visible = !current;
     elapsed = 0;
     landed = false;
     if (!current) {
@@ -214,7 +215,10 @@ export function keeperReleases(
     if (!current) begin();
   }
   function update(dt, reduced) {
-    if (!current) return;
+    if (!current) {
+      if (!reduced) keeper.aura.material.uniforms.time.value += dt;
+      return;
+    }
     if (reduced) {
       while (current) {
         if (!landed) enterWater(current);
