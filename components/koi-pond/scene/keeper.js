@@ -112,9 +112,9 @@ function makeBucket() {
   return { tub, liquid, bail };
 }
 
-// A single screen-space mask fades the opaque model, both sides of the pail
-// and its occupant together, retaining the garden's pixel grid and depth.
-export function pixelFade(material, coverage = { value: 1 }) {
+// Fade the keeper on the garden’s pixel grid as he arrives and leaves.
+function pixelFade(material) {
+  const coverage = { value: 1 };
   material.onBeforeCompile = (shader) => {
     shader.uniforms.coverage = coverage;
     shader.fragmentShader =
@@ -332,7 +332,9 @@ function limb(root, prefix, a, b, upperMesh, lowerMesh, endMesh) {
 
 export function makeKeeper() {
   const root = new THREE.Group();
-  root.name = "Pond keeper";
+  const figure = new THREE.Group();
+  figure.name = "Pond keeper";
+  root.add(figure);
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
     flatShading: true,
@@ -357,15 +359,12 @@ export function makeKeeper() {
     geometry.computeVertexNormals();
     return new THREE.Mesh(geometry, material);
   }
-  const spine = joint(root, "Spine"),
+  const spine = joint(figure, "Spine"),
     head = joint(spine, "Neck");
   spine.add(solid(makeJacket));
   head.position.set(0, 0.716, 0.023);
   head.add(solid(makeHead));
   const { tub, liquid, bail } = makeBucket();
-  tub.traverse((o) => {
-    if (o.isMesh) pixelFade(o.material, coverage);
-  });
   root.add(tub);
   const arms = [],
     legs = [];
@@ -373,7 +372,7 @@ export function makeKeeper() {
     const label = side < 0 ? "Left" : "Right";
     legs.push(
       limb(
-        root,
+        figure,
         label + " leg",
         0.445,
         0.423,
@@ -413,7 +412,7 @@ export function makeKeeper() {
     );
     arms.push(
       limb(
-        root,
+        figure,
         label + " arm",
         0.375,
         0.444,
@@ -463,14 +462,27 @@ export function makeKeeper() {
   const inverseRoot = new THREE.Matrix4();
   const freeHand = new THREE.Vector3(),
     handle = new THREE.Matrix4();
-  function pose(walk, lean, lift, tilt, brace, scale, opacity) {
+  const scale = 1.12;
+  tub.scale.setScalar(scale);
+  function pose(
+    walk,
+    { lean, lift, tilt, brace, opacity, grounded, grip },
+    bucketHome,
+  ) {
     const { feet, center, yaw, sway, rise, twist } = walk;
     root.position.copy(center);
     root.rotation.y = yaw;
     root.updateMatrix();
     inverseRoot.copy(root.matrix).invert();
+    figure.visible = opacity > 0;
     coverage.value = opacity;
-    const hips = 0.803 + rise - 0.178 * lean;
+    // Lower his hips toward the downhill sandal as he steps onto the bridge.
+    const lowerGround = Math.min(
+      0,
+      feet[0].point.y - center.y,
+      feet[1].point.y - center.y,
+    );
+    const hips = 0.803 + rise - 0.178 * lean + lowerGround;
     spine.position.set(sway, hips, -0.092 * lean);
     spine.rotation.set(
       0.11 + 0.56 * lean,
@@ -495,10 +507,13 @@ export function makeKeeper() {
         (hy * cs - hz * sn),
       mix(0.29, 0.71, brace) + lean * 0.26 + hz - (hy * sn + hz * cs),
     );
-    tub.scale.setScalar(scale);
-    tub.rotation.set(tilt, -twist * 0.45, -sway * 0.45, "YXZ");
+    tub.position.lerp(
+      target.copy(bucketHome).applyMatrix4(inverseRoot),
+      grounded,
+    );
+    tub.rotation.set(tilt * (1 - grounded), -twist * 0.45, -sway * 0.45, "YXZ");
     tub.updateMatrix();
-    bail.rotation.x = mix(-0.2, -0.93, brace);
+    bail.rotation.x = mix(mix(-0.2, -0.93, brace), -0.78, grounded);
     bail.updateMatrix();
     handle.multiplyMatrices(tub.matrix, bail.matrix);
     const handAngle = Math.PI * mix(0.46, 0.94, brace);
@@ -518,6 +533,10 @@ export function makeKeeper() {
         target
           .set(0.594 * Math.cos(handAngle), 0.53 * Math.sin(handAngle), 0)
           .applyMatrix4(handle);
+        if (grip < 1) {
+          freeHand.set(-0.36, hips - 0.13, 0.1);
+          target.lerp(freeHand, 1 - grip);
+        }
       } else {
         target.set(0.51, 0.445, -0.25).applyMatrix4(tub.matrix);
         freeHand.set(

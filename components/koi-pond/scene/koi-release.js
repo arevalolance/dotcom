@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { clamp, mix, TAU } from "./art.js";
 import { WATER } from "./terrain.js";
-import { makeKeeper, pixelFade } from "./keeper.js";
+import { makeKeeper } from "./keeper.js";
 import { bridgeWalk } from "./keeper-walk.js";
 
 // Times within the pour, after both feet have turned toward the pond.
@@ -103,7 +103,13 @@ function pouringWater() {
   return { group, update };
 }
 
-export function keeperReleases(parent, bridgePosition, ripple, notify) {
+export function keeperReleases(
+  parent,
+  bridgePosition,
+  groundHeight,
+  ripple,
+  notify,
+) {
   const keeper = makeKeeper(),
     water = pouringWater();
   parent.add(keeper.root, water.group);
@@ -112,8 +118,8 @@ export function keeperReleases(parent, bridgePosition, ripple, notify) {
     if (part.geometry?.isInstancedBufferGeometry)
       splats += part.geometry.instanceCount;
   });
-  keeper.root.visible = water.group.visible = false;
-  const walk = bridgeWalk(bridgePosition);
+  water.group.visible = false;
+  const walk = bridgeWalk(bridgePosition, groundHeight);
   const { along, forward, facePond, pourStart, finish } = walk;
   const lip = new THREE.Vector3(),
     launch = new THREE.Vector3(),
@@ -133,27 +139,26 @@ export function keeperReleases(parent, bridgePosition, ripple, notify) {
     elapsed = 0,
     landed = false;
 
-  function stageKeeper(time, fish) {
+  function stageKeeper(time) {
+    // Run the same reach in reverse when he sets the bucket back on the bank.
+    const handling = Math.min(time, finish - time);
+    const grounded = 1 - ease(handling, 0.65, walk.pickupEnd);
+    const grip = ease(handling, 0.13, 0.64);
+    const crouch = grip * grounded;
     const t = time - pourStart;
     const lift = ease(t, 0.08, 0.78) * (1 - ease(t, 2.08, 2.64));
-    const lean = ease(t, 0.12, 1.23) * (1 - ease(t, 2.08, 2.76));
+    const lean = crouch + ease(t, 0.12, 1.23) * (1 - ease(t, 2.08, 2.76));
     const tilt = -0.2 + 1.69 * ease(t, 0.43, 1.46) * (1 - ease(t, 1.97, 2.64));
     const opacity =
       ease(time, 0, 0.78) * (1 - ease(time, finish - 0.72, finish));
-    keeper.root.visible = opacity > 0;
     const brace = ease(t, -0.78, 0.25) * (1 - ease(t, 2.32, 3.49));
     keeper.pose(
       walk.sample(time),
-      lean,
-      lift,
-      tilt,
-      brace,
-      fish.scale,
-      opacity,
+      { lean, lift, tilt, brace, opacity, grounded, grip },
+      walk.bucketHome,
     );
-    if (fish.carried) fish.coverage.value = opacity;
     const fill = 1 - ease(t, 0.84, 1.91);
-    keeper.liquid.visible = fill > 0.025;
+    keeper.liquid.visible = Boolean(current) && fill > 0.025;
     keeper.liquid.position.y = 0.09 + 0.31 * fill;
     keeper.liquid.scale.set(0.88 + 0.12 * fill, 1, 0.88 + 0.12 * fill);
     keeper.root.updateWorldMatrix(true, true);
@@ -175,7 +180,6 @@ export function keeperReleases(parent, bridgePosition, ripple, notify) {
     f.mesh.position.copy(impact);
     f.mesh.quaternion.copy(swimmingRotation);
     f.mesh.visible = f.shadow.visible = true;
-    f.coverage.value = 1;
     f.carried = false;
     landed = true;
     ripple(f.x, f.z, 1.75);
@@ -186,24 +190,24 @@ export function keeperReleases(parent, bridgePosition, ripple, notify) {
     elapsed = 0;
     landed = false;
     if (!current) {
-      keeper.root.visible = water.group.visible = false;
+      stageKeeper(0);
+      water.group.visible = false;
       return;
     }
     // Sample the exact pose at separation so the flight is independent of frame rate.
-    stageKeeper(pourStart + leaveLip, current);
+    stageKeeper(pourStart + leaveLip);
     carry(current, leaveLip);
     launch.copy(current.mesh.position);
     launchRotation.copy(current.mesh.quaternion);
     impact.copy(launch).addScaledVector(forward, 0.91);
     impact.y = waterLevel;
     current.mesh.visible = true;
-    stageKeeper(0, current);
+    stageKeeper(0);
     carry(current, -pourStart);
     water.group.visible = false;
     notify(current.name, "carrying");
   }
   function enqueue(f) {
-    f.coverage = pixelFade(f.mesh.material, { value: 0 });
     f.carried = true;
     f.mesh.visible = f.shadow.visible = false;
     queue.push(f);
@@ -222,7 +226,7 @@ export function keeperReleases(parent, bridgePosition, ripple, notify) {
     elapsed += dt;
     const t = elapsed - pourStart,
       f = current;
-    stageKeeper(elapsed, f);
+    stageKeeper(elapsed);
     if (t < leaveLip) carry(f, t);
     else if (t < touchWater) {
       const u = progress(t, leaveLip, touchWater);
@@ -240,7 +244,11 @@ export function keeperReleases(parent, bridgePosition, ripple, notify) {
     water.update(t, lip, forward, along, impact);
     if (elapsed >= finish) begin();
   }
+  stageKeeper(0);
   return {
+    get parkedBucket() {
+      return current ? null : keeper.tub;
+    },
     enqueue,
     update,
     splats,

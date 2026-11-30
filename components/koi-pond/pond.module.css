@@ -7,27 +7,96 @@
   margin-bottom: 16px;
   scroll-margin-block: 24px;
 }
-.design {
-  justify-self: end;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border-radius: 7px;
+.bucket {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 44px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: transparent;
   cursor: pointer;
-  font-size: 12px;
-  font-weight: 500;
+  touch-action: manipulation;
+}
+.bucket::before,
+.bucket::after {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+}
+.bucket::before {
+  inset: 8%;
+  border: 2px solid #fff7cc;
+  box-shadow: 0 0 0 1px #76582c66;
+  opacity: 0;
+  animation: bucket-ripple 3.8s ease-out infinite;
+}
+.bucket::after {
+  top: 14%;
+  right: 11%;
+  width: 8px;
+  height: 8px;
+  background: #ffcf72;
+  border: 2px solid #fff7dc;
+  box-shadow: 0 0 0 1px #63472f;
+}
+@keyframes bucket-ripple {
+  0% {
+    transform: scale(0.84);
+    opacity: 0;
+  }
+  8% {
+    opacity: 0.85;
+  }
+  48%,
+  100% {
+    transform: scale(1.38);
+    opacity: 0;
+  }
+}
+.bucket:focus-visible {
+  outline: 2px solid #fff7dc;
+  box-shadow: 0 0 0 3px #41513c;
+}
+.bucketLabel {
+  position: absolute;
   white-space: nowrap;
-  background: #344c3f;
-  color: #fffdf0;
-  padding: 8px 12px;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #293b2e;
+  color: #fff7dc;
+  border-radius: 5px;
+  padding: 3px 7px;
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0;
+  pointer-events: none;
 }
-.design:hover {
-  background: #243d30;
+.bucket:focus-visible .bucketLabel {
+  opacity: 1;
+  pointer-events: auto;
 }
-.design:disabled {
-  opacity: 0.55;
-  cursor: wait;
+@media (hover: hover) {
+  .bucket:hover .bucketLabel {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+@media (hover: none) {
+  .bucketLabel {
+    opacity: 1;
+    pointer-events: auto;
+    top: 50%;
+    left: 100%;
+    transform: translateY(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bucket::before {
+    animation: none;
+    opacity: 0.52;
+  }
 }
 .stage {
   position: relative;

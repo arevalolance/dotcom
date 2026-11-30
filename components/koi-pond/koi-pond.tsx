@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Paintbrush } from "lucide-react";
 import { listPond, releaseKoi } from "@/lib/db/koi";
 import type { KoiDesign } from "@/lib/koi-design";
 import type { createWorld } from "./scene/world";
@@ -17,9 +16,15 @@ type PondState =
 
 export default function KoiPond() {
   const sectionRef = useRef<HTMLElement>(null);
+  const bucketRef = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const worldRef = useRef<World | null>(null);
   const [nearby, setNearby] = useState(false);
+  const [bucket, setBucket] = useState<{
+    x: number;
+    y: number;
+    width: number;
+  } | null>(null);
   const [studio, setStudio] = useState(false);
   const [pages, setPages] = useState<(number | null)[]>([null]);
   const [attempt, setAttempt] = useState(0);
@@ -87,6 +92,7 @@ export default function KoiPond() {
                 ? `The keeper is bringing ${name}.`
                 : `${name} joined the pond.`,
             ),
+          setBucket,
         );
         worldRef.current = world;
         setState({ kind: "ready", world, next: school.next });
@@ -111,6 +117,10 @@ export default function KoiPond() {
 
   const dismiss = useCallback(() => {
     setStudio(false);
+    const target = worldRef.current?.bucketParked
+      ? bucketRef.current
+      : sectionRef.current;
+    target?.focus({ preventScroll: true });
     if (location.hash === "#studio")
       history.replaceState(history.state, "", "#guestbook");
   }, []);
@@ -128,22 +138,33 @@ export default function KoiPond() {
       id="guestbook"
       ref={sectionRef}
       className={styles.pond}
+      tabIndex={-1}
       aria-label="Koi pond"
     >
-      <button
-        type="button"
-        className={styles.design}
-        disabled={!ready}
-        onClick={() => setStudio(true)}
-      >
-        <Paintbrush size={15} aria-hidden="true" /> Design a koi
-      </button>
       <div className={styles.stage}>
         <canvas
           ref={canvasRef}
           role="img"
           aria-label="Overhead koi pond with an autumn maple and a footbridge. Tap the water to feed the koi."
         />
+        {ready && bucket && (
+          <button
+            ref={bucketRef}
+            type="button"
+            className={styles.bucket}
+            style={{
+              left: bucket.x + "%",
+              top: bucket.y + "%",
+              width: bucket.width + "%",
+            }}
+            aria-label="Design a koi"
+            aria-haspopup="dialog"
+            aria-expanded={studio}
+            onClick={() => setStudio(true)}
+          >
+            <span className={styles.bucketLabel}>Design a koi</span>
+          </button>
+        )}
         {!ready && (
           <div className={styles.stageMessage} role="status">
             {state.kind === "error" ? (

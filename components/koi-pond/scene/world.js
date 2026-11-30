@@ -63,7 +63,13 @@ function lightField(renderer, clouds, water) {
   }
   return target;
 }
-export function createWorld(canvas, savedDesigns, onFeed, onRelease) {
+export function createWorld(
+  canvas,
+  savedDesigns,
+  onFeed,
+  onRelease,
+  onBucketPosition,
+) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     alpha: true,
@@ -128,6 +134,23 @@ export function createWorld(canvas, savedDesigns, onFeed, onRelease) {
   for (const design of savedDesigns) pond.putDesign(design, false);
   pond.update(0, 0);
   const stage = canvas.parentElement;
+  const bucketCenter = new THREE.Vector3();
+  let parkedBucket;
+  function positionBucketButton() {
+    parkedBucket = pond.parkedBucket;
+    if (!parkedBucket) {
+      onBucketPosition(null);
+      return;
+    }
+    bucketCenter.set(0, 0.5, 0);
+    parkedBucket.localToWorld(bucketCenter).project(camera);
+    const diameter = 1.48 * parkedBucket.scale.x;
+    onBucketPosition({
+      x: (1 + bucketCenter.x) * 50,
+      y: (1 - bucketCenter.y) * 50,
+      width: (diameter / (camera.right - camera.left)) * 100,
+    });
+  }
   function size() {
     const { width, height } = stage.getBoundingClientRect();
     if (!width || !height) return;
@@ -139,6 +162,7 @@ export function createWorld(canvas, savedDesigns, onFeed, onRelease) {
     camera.top = halfHeight;
     camera.bottom = -halfHeight;
     camera.updateProjectionMatrix();
+    positionBucketButton();
     // Render directly on a small integer pixel grid; CSS scales the canvas with nearest-neighbour sampling.
     const scale = Math.max(1.0, Math.min(2.15, width / 540));
     renderer.setSize(
@@ -165,6 +189,7 @@ export function createWorld(canvas, savedDesigns, onFeed, onRelease) {
       leaves.update(breezeTime);
     }
     pond.update(worldTime, dt);
+    if (parkedBucket !== pond.parkedBucket) positionBucketButton();
     renderer.render(scene, camera);
     animation = requestAnimationFrame(frame);
   }
@@ -221,8 +246,12 @@ export function createWorld(canvas, savedDesigns, onFeed, onRelease) {
   );
   return {
     templates: pond.templates,
+    get bucketParked() {
+      return Boolean(pond.parkedBucket);
+    },
     release(design) {
       pond.putDesign(design, true);
+      if (parkedBucket !== pond.parkedBucket) positionBucketButton();
     },
     dispose() {
       events.abort();

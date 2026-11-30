@@ -6,9 +6,8 @@ const stance = 0.168;
 
 // Footprints are in garden coordinates. A step moves one sandal between two
 // prints; the other stays on its board, including during the quarter-turns.
-export function bridgeWalk(bridgePosition) {
-  const start = 0.035,
-    stop = 0.75;
+export function bridgeWalk(bridgePosition, groundHeight) {
+  const stop = 0.75;
   const origin = new Vector3(...bridgePosition(0));
   const axis = new Vector3(...bridgePosition(1)).sub(origin);
   axis.y = 0;
@@ -17,17 +16,30 @@ export function bridgeWalk(bridgePosition) {
   const heading = Math.atan2(axis.x, axis.z);
   const facePond = heading - Math.PI / 2;
   const homeward = heading - Math.PI;
+  const start = -1.12 / length;
+  const bankHeading = heading + 0.68;
+  const bankDirection = new Vector3(
+    Math.sin(bankHeading),
+    0,
+    Math.cos(bankHeading),
+  );
   const forward = new Vector3(Math.sin(facePond), 0, Math.cos(facePond));
   function footprint(t, yaw, side) {
-    const point = new Vector3(...bridgePosition(t));
+    const point =
+      t < 0
+        ? origin.clone().addScaledVector(bankDirection, length * t)
+        : new Vector3(...bridgePosition(t));
     point.x += side * stance * Math.cos(yaw);
     point.z -= side * stance * Math.sin(yaw);
     const deckT =
       ((point.x - origin.x) * axis.x + (point.z - origin.z) * axis.z) / length;
-    point.y = bridgePosition(deckT)[1];
+    point.y = t < 0 ? groundHeight(point.x, point.z) : bridgePosition(deckT)[1];
     return { point, yaw };
   }
-  const first = [-1, 1].map((side) => footprint(start, heading, side));
+  const first = [-1, 1].map((side) => footprint(start, facePond, side));
+  const bucketHome = first[0].point.clone().lerp(first[1].point, 0.5);
+  bucketHome.addScaledVector(axis, -0.36).addScaledVector(forward, 0.74);
+  bucketHome.y = groundHeight(bucketHome.x, bucketHome.z) + 0.035;
   let prints = first,
     moving = 0,
     clock = 0;
@@ -46,22 +58,31 @@ export function bridgeWalk(bridgePosition) {
   }
   function cross(from, to, yaw, beat) {
     const count = Math.max(1, Math.ceil((length * Math.abs(to - from)) / 0.46));
-    for (let i = 1; i <= count; i++) step(mix(from, to, i / count), yaw, beat);
-    step(to, yaw, beat * 0.8);
+    const facing = (t) =>
+      yaw + (bankHeading - heading) * smooth(clamp(t / start));
+    for (let i = 1; i <= count; i++) {
+      const t = mix(from, to, i / count);
+      step(t, facing(t), beat);
+    }
+    step(to, facing(to), beat * 0.8);
   }
-  function turn(from, to) {
+  function turn(t, from, to) {
     for (const fraction of [0.5, 0.85, 1, 1]) {
-      step(stop, mix(from, to, fraction), 0.26);
+      step(t, mix(from, to, fraction), 0.26);
     }
   }
-  // Start taking the first step while the entrance is still fading in.
+  const pickupEnd = 1.45;
+  record(prints, -1, pickupEnd);
+  turn(start, facePond, bankHeading);
   cross(start, stop, heading, 0.41);
-  turn(heading, facePond);
+  turn(stop, heading, facePond);
   const pourStart = clock;
   record(prints, -1, 2.94);
-  turn(facePond, homeward);
+  turn(stop, facePond, homeward);
   cross(stop, start, homeward, 0.38);
-  const finish = clock + 0.18;
+  turn(start, bankHeading - Math.PI, facePond);
+  record(prints, -1, pickupEnd);
+  const finish = clock;
 
   const feet = first.map(() => ({ point: new Vector3(), yaw: 0, roll: 0 }));
   const pose = {
@@ -101,5 +122,14 @@ export function bridgeWalk(bridgePosition) {
     pose.twist = 0.1 * load;
     return pose;
   }
-  return { sample, facePond, forward, along: axis, pourStart, finish };
+  return {
+    sample,
+    facePond,
+    forward,
+    along: axis,
+    bucketHome,
+    pickupEnd,
+    pourStart,
+    finish,
+  };
 }

@@ -49,7 +49,6 @@ export function pondLife(
   rng,
   { bridgePosition, reducedMotion = () => false, onRelease = () => {} } = {},
 ) {
-  let releases;
   const group = new THREE.Group(),
     fish = [],
     ripples = [],
@@ -89,6 +88,9 @@ export function pondLife(
     const rz = f.lane * (0.64 + 0.06 * Math.cos(a * 3 + f.wobble));
     return [form.cx + Math.cos(a) * rx, form.cz + Math.sin(a) * rz];
   }
+  const releases = bridgePosition
+    ? keeperReleases(group, bridgePosition, form.height, ripple, onRelease)
+    : null;
   const templates = [];
   function addFish(template, design) {
     const i = fish.length;
@@ -135,8 +137,7 @@ export function pondLife(
       return;
     }
     const f = addFish(design.template, design);
-    if (announce && bridgePosition && !reducedMotion()) {
-      releases ??= keeperReleases(group, bridgePosition, ripple, onRelease);
+    if (announce && releases && !reducedMotion()) {
       releases.enqueue(f);
     } else if (announce) {
       f.x = form.cx + 0.4;
@@ -260,6 +261,9 @@ export function pondLife(
     update,
     dispose,
     templates,
+    get parkedBucket() {
+      return releases?.parkedBucket ?? null;
+    },
     putDesign,
     get count() {
       return fish.length;

@@ -226,7 +226,7 @@ export function plantGarden(form, shapes, splats, rng) {
     [-6.02, 1.12, 1.15],
     [-0.45, 3.65, 0.72],
     [4.11, 2.96, 0.83],
-    [-5.2, 2.8, 0.73],
+    [-4.62, 3.24, 0.73],
   ];
   for (let i = 0; i < shrubs.length; i++) {
     const [x, z, s] = shrubs[i];
