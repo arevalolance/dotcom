@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { uniqueNamesGenerator } from "unique-names-generator";
 import { koiBody } from "./scene/koi-body.js";
 import { coatGrid, templateNames } from "../../lib/koi-coat.js";
 
@@ -12,6 +13,37 @@ const palette = [
   ["Peony", "#cd8195"],
 ];
 
+const koiNamePrefixes = [
+  "Amber",
+  "Cloud",
+  "Dawn",
+  "Ember",
+  "Fern",
+  "Honey",
+  "Jade",
+  "Lotus",
+  "Maple",
+  "Moon",
+  "Moss",
+  "Pearl",
+  "Rain",
+  "River",
+  "Snow",
+  "Sun",
+  "Willow",
+];
+const koiNameEndings = [
+  "bell",
+  "bloom",
+  "drop",
+  "fin",
+  "glow",
+  "petal",
+  "song",
+  "stone",
+  "tail",
+];
+
 export function initStudio(dialog, templates, release, dismiss) {
   const events = new AbortController();
   function listen(target, event, handler) {
@@ -20,6 +52,7 @@ export function initStudio(dialog, templates, release, dismiss) {
   const $ = (selector) => dialog.querySelector(selector);
   const canvas = $("#paint-canvas"),
     source = $("#koi-source"),
+    nameInput = $("#koi-name"),
     cursor = $("#brush-cursor");
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10);
   camera.up.set(0, 0, -1);
@@ -46,7 +79,7 @@ export function initStudio(dialog, templates, release, dismiss) {
     for (const b of swatches.querySelectorAll("button"))
       b.setAttribute("aria-pressed", String(b === active));
     customLabel.classList.toggle("selected", active === picker);
-    if (active === picker) customLabel.style.background = value;
+    if (active === picker) customLabel.style.setProperty("--pigment", value);
     chooseTool(false);
   }
   const pigments = [];
@@ -56,7 +89,7 @@ export function initStudio(dialog, templates, release, dismiss) {
     b.title = label;
     b.setAttribute("aria-label", label);
     b.setAttribute("aria-pressed", String(label === palette[0][0]));
-    b.style.background = value;
+    b.style.setProperty("--pigment", value);
     listen(b, "click", () => chooseInk(value, label, b));
     swatches.insertBefore(b, customLabel);
     pigments.push(b);
@@ -95,14 +128,20 @@ export function initStudio(dialog, templates, release, dismiss) {
         other.setAttribute("aria-pressed", String(other === b));
       setMode(false);
     };
+  function updateTip() {
+    $("#paint-tip").textContent = swimming
+      ? "Swimming with your current markings."
+      : canvas.matches(":focus-visible")
+      ? "Use arrow keys to move and Space to paint."
+      : "Drag on the koi to paint.";
+  }
+  listen(canvas, "focus", updateTip);
   function setMode(swim) {
     finishStroke();
     swimming = swim;
     $("#paint-view").setAttribute("aria-pressed", String(!swim));
     $("#swim-view").setAttribute("aria-pressed", String(swim));
-    $("#paint-tip").textContent = swim
-      ? "Swimming with your current markings."
-      : "Drag across the fish to paint its markings.";
+    updateTip();
     canvas.style.cursor = swim ? "default" : "crosshair";
     cursor.hidden = true;
     hover = null;
@@ -147,11 +186,12 @@ export function initStudio(dialog, templates, release, dismiss) {
     finishStroke();
     source.value = key;
     draft = drafts.get(key);
-    $("#koi-name").setCustomValidity("");
+    nameInput.setCustomValidity("");
     destroyModel();
     model = koiBody(draft.template);
     scene.add(model.fish);
-    $("#koi-name").value = draft.name;
+    nameInput.value = draft.name;
+    $("#name-suggestion").textContent = "";
     $("#studio-error").hidden = true;
     setMode(false);
     syncPaint();
@@ -166,10 +206,22 @@ export function initStudio(dialog, templates, release, dismiss) {
     select(source.options[0].value);
   }
   source.onchange = () => select(source.value);
-  $("#koi-name").oninput = (e) => {
-    draft.name = e.target.value;
-    e.target.setCustomValidity("");
-  };
+  function syncName() {
+    draft.name = nameInput.value;
+    nameInput.setCustomValidity("");
+  }
+  listen(nameInput, "input", syncName);
+  listen($("#random-name"), "click", () => {
+    const prefixes = koiNamePrefixes.filter(
+      (prefix) => !nameInput.value.startsWith(prefix),
+    );
+    nameInput.value = uniqueNamesGenerator({
+      dictionaries: [prefixes, koiNameEndings],
+      separator: "",
+    });
+    syncName();
+    $("#name-suggestion").textContent = `Suggested name: ${draft.name}.`;
+  });
 
   function size() {
     if (!renderer || !dialog.open) return;
@@ -308,6 +360,7 @@ export function initStudio(dialog, templates, release, dismiss) {
     cursor.hidden = true;
   });
   listen(canvas, "blur", () => {
+    updateTip();
     cursor.hidden = true;
   });
   listen(canvas, "keydown", (e) => {
@@ -337,7 +390,10 @@ export function initStudio(dialog, templates, release, dismiss) {
     if (
       (e.metaKey || e.ctrlKey) &&
       e.key.toLowerCase() === "z" &&
-      e.target !== $("#koi-name")
+      !(
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      )
     ) {
       e.preventDefault();
       travel(e.shiftKey);
@@ -387,12 +443,14 @@ export function initStudio(dialog, templates, release, dismiss) {
     finishStroke();
     const name = draft.name.trim();
     if (!name) {
-      $("#koi-name").setCustomValidity("Give your koi a name.");
-      $("#koi-name").reportValidity();
+      nameInput.setCustomValidity("Give your koi a name.");
+      nameInput.reportValidity();
       return;
     }
     const design = {
       name,
+      creator: $("#guestbook-creator").value.trim() || null,
+      message: $("#guestbook-message").value.trim() || null,
       template: { ...draft.template },
       marks: { ...draft.marks },
     };

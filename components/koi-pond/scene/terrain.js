@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { TAU, clamp, mix, tint, blend, fromRamp, noise } from "./art.js";
+import { swimWaves } from "./swim-waves.js";
 
 export const WATER = 0.09;
 const moss = [0x405937, 0x54703e, 0x6a8545, 0x819849, 0x9aaa59, 0xb7b967];
@@ -205,16 +206,59 @@ export function createWater(form) {
         c=mix(c,vec3(.085,.37,.38),smoothstep(.18,.65,d));
         float cloud=n(q*.65+phase)*.55+n(q*1.8)*.29+n(q*6.)*.16;
         c+=(floor(cloud*8.)/8.-.50)*vec3(.12,.18,.14);
-        float ripple=sin(q.y*19.+q.x*2.6+5.*n(q*1.7+time*.08)+time*1.3);
-        float crest=smoothstep(.88,.97,ripple)*smoothstep(.55,.78,n(q*vec2(2.,6.)+time*.045));
-        c+=crest*vec3(.13,.16,.12);
         float caustic=abs(sin(q.x*4.8+2.8*n(q*2.+time*.07))+sin(q.y*6.+2.3*n(q*1.6-time*.08)));
         c+=vec3(.14,.135,.075)*(1.-smoothstep(.045,.12,caustic))*(1.-smoothstep(.02,.39,d));
         c+=vec3(.13,.16,.10)*(1.-smoothstep(.003,.015,abs(deep-.024-.009*sin(q.x*5.+time))));
         gl_FragColor=vec4(c,1.);
       }`,
   });
-  return new THREE.Mesh(geom, mat);
+  const bed = new THREE.Mesh(geom, mat);
+  bed.position.y = -1.05;
+  geom.computeBoundingBox();
+  const waves = swimWaves(geom.boundingBox);
+  const surface = new THREE.Mesh(geom, new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    forceSinglePass: true,
+    uniforms: {
+      time: mat.uniforms.time,
+      waveHeight: { value: waves.texture },
+      waveMap: { value: waves.mapping },
+      texel: { value: waves.texel },
+    },
+    vertexShader: `varying vec2 p;
+      void main(){p=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader: `
+      varying vec2 p;
+      uniform float time;
+      uniform sampler2D waveHeight;
+      uniform vec4 waveMap;
+      uniform vec2 texel;
+      void main(){
+        vec2 q = floor(p * 46.) / 46.;
+        vec2 uv = (q - waveMap.xy) * waveMap.zw;
+        vec2 slope = vec2(
+          texture2D(waveHeight, uv + vec2(texel.x, 0.)).r - texture2D(waveHeight, uv - vec2(texel.x, 0.)).r,
+          texture2D(waveHeight, uv + vec2(0., texel.y)).r - texture2D(waveHeight, uv - vec2(0., texel.y)).r
+        );
+        // A fish bends the passing reflections and turns the sunward face
+        // of each wave bright. The opposite face reflects the darker bank.
+        vec2 flow = q + slope * 1.15;
+        float current = sin(flow.y * 18. + flow.x * 2.9 + 2.1 * sin(flow.x * 1.7 - time * .32) + time * 1.35);
+        float broken = sin(flow.x * 3.8 + flow.y * 4.1 - time * .47) * .5 + .5;
+        float glint = smoothstep(.88, .99, current) * smoothstep(.42, .92, broken);
+        float tilt = dot(slope, vec2(-.52, -.85));
+        float crest = smoothstep(.012, .085, tilt);
+        float trough = smoothstep(.016, .11, -tilt);
+        float shine = max(glint * .42, crest * .88);
+        vec3 color = mix(vec3(.09, .34, .35), vec3(.70, .86, .74), shine);
+        color = mix(color, vec3(.035, .23, .26), trough);
+        gl_FragColor = vec4(color, .065 + .76 * shine + .32 * trough);
+      }`,
+  }));
+  surface.renderOrder = 2;
+  return { bed, surface, waves };
 }
 
 export function rock(

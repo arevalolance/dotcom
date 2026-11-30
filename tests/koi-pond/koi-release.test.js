@@ -7,6 +7,7 @@ import {
   randomFrom,
 } from "../../components/koi-pond/scene/art.js";
 import { pondLife } from "../../components/koi-pond/scene/koi.js";
+import { bridgeWalk } from "../../components/koi-pond/scene/keeper-walk.js";
 import { bridgeAndPath } from "../../components/koi-pond/scene/planting.js";
 import { landform, WATER } from "../../components/koi-pond/scene/terrain.js";
 
@@ -47,6 +48,7 @@ function garden(seed) {
     pond.group.children.filter((c) => c.geometry?.isInstancedBufferGeometry);
   return {
     form,
+    bridgePosition,
     pond,
     events,
     design,
@@ -69,7 +71,7 @@ test("the keeper carries the painted fish inside the bucket, then hands that sam
     assert(form.dist(home.x, home.z) > 0);
     pond.putDesign(koi, true);
     assert.equal(pond.parkedBucket, null);
-    const fish = meshes()[9],
+    const fish = pond.findGuestKoi("Haru").mesh,
       ink = fish.geometry.getAttribute("pigment").array.slice();
     advance(0.55);
     assert(tub.getWorldPosition(new Vector3()).distanceTo(home) < 0.001);
@@ -88,16 +90,72 @@ test("the keeper carries the painted fish inside the bucket, then hands that sam
       ["Haru", "carrying"],
       ["Haru", "landed"],
     ]);
-    assert.equal(meshes()[9], fish);
+    assert.ok(meshes().includes(fish));
     assert.deepEqual(fish.geometry.getAttribute("pigment").array, ink);
-    assert(Math.abs(fish.position.y - (WATER + 0.122)) < 0.02);
+    assert(
+      Math.abs(fish.position.y - WATER) < 0.13,
+      "released koi lands at the surface",
+    );
     assert(form.dist(fish.position.x, fish.position.z) < -0.7);
     const contact = fish.position.clone();
+    advanceUntil(() => fish.position.y < WATER - 0.2);
     advanceUntil(() => fish.position.distanceTo(contact) > 0.3);
     advanceUntil(() => !pond.group.getObjectByName("Pond keeper").visible);
     assert.equal(pond.parkedBucket, tub);
     assert(tub.getWorldPosition(new Vector3()).distanceTo(home) < 0.001);
-    assert.equal(pond.count, 10);
+    assert.equal(pond.count, 4);
+  }
+});
+
+test("the bucket and koi clear the keeper's silhouette throughout the pour", () => {
+  const { pond, form, bridgePosition, design, advance } = garden(28471);
+  const { pourStart } = bridgeWalk(bridgePosition, form.height);
+  const keeper = pond.group.getObjectByName("Pond keeper");
+  const jacket = keeper
+    .getObjectByName("Spine")
+    .children.find((part) => part.isMesh);
+  const head = keeper
+    .getObjectByName("Neck")
+    .children.find((part) => part.isMesh);
+  const bucket = pond.parkedBucket;
+  const staves = bucket.getObjectByName("Bucket staves");
+  const axis = new Vector3(),
+    point = new Vector3();
+  // Project the actual geometry onto the overhead camera's keeper-to-bucket axis.
+  function edge(mesh, near) {
+    const vertices =
+      mesh.geometry.getAttribute("center") ??
+      mesh.geometry.getAttribute("position");
+    let result = near ? Infinity : -Infinity;
+    for (let i = 0; i < vertices.count; i++) {
+      const distance = point
+        .fromBufferAttribute(vertices, i)
+        .applyMatrix4(mesh.matrixWorld)
+        .dot(axis);
+      result = near ? Math.min(result, distance) : Math.max(result, distance);
+    }
+    return result;
+  }
+  pond.putDesign(design("Sumi", 1), true);
+  const koi = pond.findGuestKoi("Sumi");
+  advance(pourStart - 1);
+  for (let frame = 0; frame < 280; frame++) {
+    advance(1 / 60);
+    pond.group.updateMatrixWorld(true);
+    bucket.getWorldPosition(axis).sub(keeper.getWorldPosition(point));
+    axis.y = 0;
+    axis.normalize();
+    const body = Math.max(edge(jacket, false), edge(head, false));
+    assert.ok(
+      edge(staves, true) > body + 0.025,
+      "staves must clear the coat and head",
+    );
+    if (koi.carried) {
+      assert.ok(
+        edge(koi.mesh, true) > body + 0.1,
+        "tail must clear the keeper before splashdown",
+      );
+    }
   }
 });
 
@@ -128,7 +186,7 @@ test("edits and restored koi skip the ceremony and queued arrivals each land onc
     ["Iris", "landed"],
     ["Plum", "landed"],
   ]);
-  assert.equal(pond.count, 13);
+  assert.equal(pond.count, 7);
 });
 
 test("the walking keeper plants alternating feet and holds the bucket through the pour", () => {
@@ -172,7 +230,7 @@ test("the walking keeper plants alternating feet and holds the bucket through th
       assert(Math.abs(Math.hypot(left.x / 0.594, left.y / 0.53) - 1) < 0.01);
     }
     if (bucket.rotation.x > 0.5) {
-      const grip = bucket.localToWorld(new Vector3(0.51, 0.445, -0.25));
+      const grip = bucket.localToWorld(new Vector3(0.32, 0.32, -0.55));
       assert(hands[1].getWorldPosition(new Vector3()).distanceTo(grip) < 0.004);
     }
   }

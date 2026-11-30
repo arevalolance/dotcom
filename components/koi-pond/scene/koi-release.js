@@ -147,11 +147,11 @@ export function keeperReleases(
     const crouch = grip * grounded;
     const t = time - pourStart;
     const lift = ease(t, 0.08, 0.78) * (1 - ease(t, 2.08, 2.64));
-    const lean = crouch + ease(t, 0.12, 1.23) * (1 - ease(t, 2.08, 2.76));
-    const tilt = -0.2 + 1.69 * ease(t, 0.43, 1.46) * (1 - ease(t, 1.97, 2.64));
+    const lean = crouch + 0.25 * ease(t, 0.12, 1.23) * (1 - ease(t, 2.08, 2.76));
+    const tilt = -0.12 + 1.32 * ease(t, 0.43, 1.26) * (1 - ease(t, 1.97, 2.64));
     const opacity =
       ease(time, 0, 0.78) * (1 - ease(time, finish - 0.72, finish));
-    const brace = ease(t, -0.78, 0.25) * (1 - ease(t, 2.32, 3.49));
+    const brace = ease(t, -0.86, 0.05) * (1 - ease(t, 2.65, 3.65));
     keeper.pose(
       walk.sample(time),
       { lean, lift, tilt, brace, opacity, grounded, grip },
@@ -165,9 +165,11 @@ export function keeperReleases(
     lip.set(0, 0.55, 0.71).applyMatrix4(keeper.tub.matrixWorld);
   }
   function carry(f, t) {
-    const slide = ease(t, 0.93, leaveLip);
+    const u = progress(t, 0.93, leaveLip);
+    const slide = u * u * (2 - u);
+    const overRim = ease(t, 0.78, 1.06);
     f.mesh.position
-      .set(0.015, 0.454 + 0.12 * slide, 0.13 + 0.53 * slide)
+      .set(0.015, 0.454 + 0.17 * overRim, 0.13 + 0.58 * slide)
       .applyMatrix4(keeper.tub.matrixWorld);
     keeper.tub.getWorldQuaternion(bucketRotation);
     f.mesh.quaternion.copy(bucketRotation).multiply(noseForward);
@@ -200,7 +202,7 @@ export function keeperReleases(
     carry(current, leaveLip);
     launch.copy(current.mesh.position);
     launchRotation.copy(current.mesh.quaternion);
-    impact.copy(launch).addScaledVector(forward, 0.91);
+    impact.copy(lip).addScaledVector(forward, 0.91);
     impact.y = waterLevel;
     current.mesh.visible = true;
     stageKeeper(0);
@@ -241,7 +243,8 @@ export function keeperReleases(
         swimmingRotation,
         ease(t, leaveLip, touchWater),
       );
-      f.bend(t * 7);
+      f.tail = leaveLip * 5 + (t - leaveLip) * 7;
+      f.bend(f.tail);
     } else if (!landed) enterWater(f);
     if (previous < 1.24 && t >= 1.24)
       ripple(lip.x + forward.x * 0.91, lip.z + forward.z * 0.91, 1.2);

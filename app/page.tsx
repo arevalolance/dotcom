@@ -6,7 +6,7 @@ import WorkSection from "@/components/work-section";
 
 export default async function Home() {
 	return (
-		<div className="flex flex-1 w-full flex-col justify-between gap-8">
+		<div className="flex flex-1 w-full flex-col justify-between gap-3 md:gap-6">
 			<div className="flex w-full flex-col gap-8">
 				<PageHeader
 					title="Friendly neighborhood builder"

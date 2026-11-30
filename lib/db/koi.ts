@@ -1,9 +1,10 @@
 "use server";
 
-import { desc, eq, lt } from "drizzle-orm";
+import { desc, eq, inArray, isNotNull, isNull, or } from "drizzle-orm";
 import { isDeepStrictEqual } from "node:util";
-import { z } from "zod";
+import type { z } from "zod";
 import { koiDesign, type KoiDesign } from "../koi-design";
+import { quietKoiPerSchool } from "../koi-school";
 import { db } from "./db";
 import { guestbookKoi } from "./schema";
 
@@ -12,33 +13,34 @@ const designColumns = {
   name: guestbookKoi.name,
   template: guestbookKoi.template,
   marks: guestbookKoi.marks,
+  creator: guestbookKoi.creator,
+  message: guestbookKoi.message,
 };
 
-// Keep the swimming school small enough to render on a phone. Older schools
-// are reachable by their last arrival even as other visitors release fish.
-export async function listPond(before: number | null) {
-  const cursor = z
-    .number()
-    .int()
-    .positive()
-    .max(2147483647)
-    .nullable()
-    .parse(before);
-  const schoolSize = 18;
-  const rows = await db
-    .select({ ...designColumns, arrival: guestbookKoi.arrival })
+export async function listPond() {
+  const recentQuietKoi = db
+    .select({ arrival: guestbookKoi.arrival })
     .from(guestbookKoi)
-    .where(cursor === null ? undefined : lt(guestbookKoi.arrival, cursor))
+    .where(isNull(guestbookKoi.message))
     .orderBy(desc(guestbookKoi.arrival))
-    .limit(schoolSize + 1);
-  const school = rows.slice(0, schoolSize);
-  return {
-    fish: school.map(({ arrival, ...design }) => design),
-    next: rows.length > schoolSize ? school[schoolSize - 1].arrival : null,
-  };
+    .limit(quietKoiPerSchool);
+
+  return db
+    .select(designColumns)
+    .from(guestbookKoi)
+    .where(
+      or(
+        isNotNull(guestbookKoi.message),
+        inArray(guestbookKoi.arrival, recentQuietKoi),
+      ),
+    )
+    .orderBy(desc(guestbookKoi.arrival))
+    .limit(18);
 }
 
-export async function releaseKoi(input: KoiDesign): Promise<KoiDesign> {
+export async function releaseKoi(
+  input: z.input<typeof koiDesign>,
+): Promise<KoiDesign> {
   const design = koiDesign.parse(input);
   const [inserted] = await db
     .insert(guestbookKoi)

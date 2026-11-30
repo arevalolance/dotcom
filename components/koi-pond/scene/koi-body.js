@@ -23,7 +23,7 @@ export function coatCell(x, z) {
     : -1;
 }
 
-export function koiBody({ coatIndex, patternSeed }) {
+export function koiBody({ coatIndex, patternSeed }, waterLevel) {
   const mesh = new Shapes(),
     eyes = new Shapes(),
     coat = coats[coatIndex],
@@ -120,7 +120,7 @@ export function koiBody({ coatIndex, patternSeed }) {
   mesh.splatInto(cloud, 0.07);
   const paintedCount = cloud.centers.length / 3;
   eyes.splatInto(cloud, 0.07);
-  const fish = cloud.mesh({ bendTail: true });
+  const fish = cloud.mesh({ bendTail: true, waterLevel });
   const pigment = fish.geometry.getAttribute("pigment");
   const original = pigment.array.slice();
   const cells = new Int16Array(paintedCount),

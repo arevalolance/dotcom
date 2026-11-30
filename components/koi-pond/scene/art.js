@@ -199,7 +199,8 @@ export class Splats {
     this.scales.push(sx, sy, sz);
     this.colors.push(channel(c, 16), channel(c, 8), c & 255);
   }
-  mesh({ bendTail = false, wind } = {}) {
+  mesh({ bendTail = false, wind, soft = false, fade = false, waterLevel } = {}) {
+    const lightScales = bendTail && !soft;
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute(
       "position",
@@ -233,15 +234,22 @@ export class Splats {
       );
     }
     const mat = new THREE.ShaderMaterial({
+      transparent: soft || fade,
+      depthWrite: !soft && !fade,
       defines: wind ? { PLANT_WIND: 1 } : {},
       uniforms: {
+        ...(waterLevel !== undefined && { waterLevel: { value: waterLevel } }),
+        ...(fade && { splatOpacity: { value: 0 } }),
         tailPhase: { value: 0 },
         tailMotion: { value: 1 },
+        ...(lightScales && { scaleLight: { value: 0 }, lightTime: { value: 0 } }),
         ...(wind && { breezeTime: { value: 0 } }),
       },
       vertexShader: `
         attribute vec3 center, radii, pigment, crossTerms;
+        ${waterLevel !== undefined ? "uniform float waterLevel;" : ""}
         uniform float tailPhase, tailMotion;
+        ${lightScales ? "uniform float scaleLight, lightTime;" : ""}
         #ifdef PLANT_WIND
           attribute vec3 plantWind;
           uniform float breezeTime;
@@ -282,9 +290,25 @@ export class Splats {
           local=position.xy*1.7;
           mv.xy+=vec2(l*local.x,m*local.x+sqrt(max(.0000001,c-m*m))*local.y);
           ink=pigment;
+          ${lightScales ? `
+          if (scaleLight > 0.) {
+            // Refract a narrow band of sunlight across the back and fin rays.
+            float crest = .5 + .5 * cos(13. * center.x + 9. * center.z
+              + 1.3 * sin(12. * center.z + 3. * center.x) - lightTime * 1.9);
+            float dorsal = smoothstep(-.035, .062, center.y);
+            float fins = smoothstep(.11, .21, abs(center.z)) + smoothstep(.51, .7, center.x);
+            float light = smoothstep(.67, .98, crest) * min(1., dorsal + fins);
+            light *= smoothstep(-.43, -.32, center.x);
+            ink = mix(ink, vec3(1., .96, .76), light * scaleLight * .81);
+          }` : ""}
+          ${waterLevel !== undefined ? `
+          float depth = max(0., waterLevel - (modelMatrix * vec4(p, 1.)).y);
+          vec3 transmission = exp(-depth * vec3(2.9, 2.05, 1.7));
+          ink = mix(vec3(.065, .33, .35), ink, transmission);` : ""}
           gl_Position=projectionMatrix*mv;
         }`,
       fragmentShader: `
+        ${fade ? "uniform float splatOpacity;" : ""}
         varying vec2 local;
         varying vec3 ink;
         float bayer(vec2 p) {
@@ -293,8 +317,12 @@ export class Splats {
         }
         void main() {
           float g=exp(-.5*dot(local,local));
+          ${soft ? `
+          float opacity = smoothstep(.23, .94, g) * .72;
+          gl_FragColor = vec4(ink, opacity);` : `
           if (g < .36+.27*bayer(gl_FragCoord.xy)) discard;
-          gl_FragColor=vec4(ink*(.95+.05*g),1.);
+          gl_FragColor=vec4(ink*(.95+.05*g),1.);`}
+          ${fade ? "gl_FragColor.a *= splatOpacity;" : ""}
         }`,
     });
     const m = new THREE.Mesh(g, mat);

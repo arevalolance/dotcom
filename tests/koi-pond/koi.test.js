@@ -5,6 +5,43 @@ import { randomFrom, TAU } from "../../components/koi-pond/scene/art.js";
 import { pondLife } from "../../components/koi-pond/scene/koi.js";
 import { landform } from "../../components/koi-pond/scene/terrain.js";
 
+test("quiet guest koi take the residents' places while all nine coats stay in the studio", () => {
+  for (const quiet of [0, 1, 2, 3]) {
+    const school = Array.from({ length: 15 + quiet }, (_, i) => ({
+      id: String(i),
+      message: i < quiet ? null : "Hello",
+      template: { coatIndex: i % 9, patternSeed: i },
+      marks: {},
+    }));
+    const pond = pondLife(landform(11), randomFrom(11), { savedDesigns: school });
+    assert.equal(pond.count, school.length + 3 - quiet);
+    assert.equal(pond.templates.length, 9);
+    for (const koi of school) assert.ok(pond.findGuestKoi(koi.id));
+  }
+});
+
+test("reading one koi's entry holds it steady while its neighbor swims, then releases it", () => {
+  const pond = pondLife(landform(87), randomFrom(87));
+  for (const id of ["Maple", "Sky"]) {
+    pond.putDesign(
+      { id, name: id, template: pond.templates[0], marks: {} },
+      false,
+    );
+  }
+  pond.update(0, 0);
+  const maple = pond.findGuestKoi("Maple").mesh;
+  const sky = pond.findGuestKoi("Sky").mesh;
+  const mapleStart = maple.position.clone();
+  const skyStart = sky.position.clone();
+  for (let frame = 1; frame <= 60; frame++) {
+    pond.update(frame / 60, 1 / 60, "Maple");
+  }
+  assert(maple.position.equals(mapleStart));
+  assert(sky.position.distanceTo(skyStart) > 0.01);
+  pond.update(1.1, 0.1);
+  assert(maple.position.distanceTo(mapleStart) > 0.001);
+});
+
 test("koi approach food and keep their fins inside the pond when fed along the shore", () => {
   const seed = 87;
   const form = landform(seed);

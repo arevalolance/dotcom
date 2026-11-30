@@ -51,7 +51,9 @@ function crown(splats, rng, x, y, z, w, h, d, ramp, clusters, density) {
 function tree(shapes, splats, rng, form, x, z, s, pineTree = false) {
   const y = form.height(x, z) - 0.04,
     p = (a, b, c) => [x + a * s, y + b * s, z + c * s],
-    bark = pineTree ? 0x534638 : 0x5a4033;
+    bark = pineTree ? 0x534638 : 0x5a4033,
+    outerBark = pineTree ? 0x797155 : 0x85503b,
+    leaves = pineTree ? pine : maple;
   const seg = (a, b, r1, r2, col = bark) =>
     shapes.beam(p(...a), p(...b), r1 * s, r2 * s, col, 8);
   for (let i = 0; i < 8; i++) {
@@ -101,6 +103,8 @@ function tree(shapes, splats, rng, form, x, z, s, pineTree = false) {
         [4, -0.42, 3.61, 0.02, 1.16],
         [4, 0.72, 3.42, 0.31, 1.0],
       ];
+  const innerLeaves = randomFrom(Math.round((x + 10) * 127 + z * 211));
+  let perch, perchScore = -Infinity;
   for (const [node, dx, dy, dz, spread] of branches) {
     const end = [
         dx + (rng() - 0.5) * 0.26,
@@ -113,32 +117,73 @@ function tree(shapes, splats, rng, form, x, z, s, pineTree = false) {
       origin[1] + (end[1] - origin[1]) * 0.28,
       origin[2] * 0.43 + end[2] * 0.57,
     ];
+    const upper = node >= 3;
+    const heading = Math.atan2(end[2] - origin[2], end[0] - origin[0]);
+    const fork = [end[0], end[1] + spread * (pineTree ? 0.46 : 0.55), end[2]];
     seg(origin, elbow, 0.12, 0.08);
-    seg(elbow, end, 0.08, 0.03);
+    const sideJoint = elbow.map((v, i) => v + (fork[i] - v) * 0.68);
+    if (upper) {
+      seg(elbow, sideJoint, 0.08, 0.067);
+      seg(sideJoint, fork, 0.067, 0.052);
+      // The open crotch carries the bird; each arm beyond it carries foliage.
+      const score = fork[1] + 0.26 * fork[2];
+      if (score > perchScore) {
+        perchScore = score;
+        perch = p(fork[0], fork[1] + 0.048, fork[2]);
+      }
+      // A lower pad of foliage shows through the gap between the upper sprays.
+      const under = p(
+        fork[0] - Math.cos(heading + 0.5) * 0.28,
+        fork[1] - (pineTree ? 0.28 : 0.4),
+        fork[2] - Math.sin(heading + 0.5) * 0.28,
+      );
+      crown(splats, innerLeaves, ...under, spread * s * 0.48, s * 0.13, spread * s * 0.36,
+        leaves, 11, 13);
+    } else {
+      seg(elbow, end, 0.08, 0.03);
+    }
     for (let j = 0; j < 3; j++) {
-      const a = (j / 3) * TAU + rng() * 0.5;
+      const turn = rng() * 0.5;
+      const a = upper ? heading + (j - 1) * 1.24 + turn - 0.25 : (j / 3) * TAU + turn;
+      const reach = spread * (upper ? [0.64, 0.88, 0.76][j] : 0.55);
+      const depth = upper ? reach * 0.89 : spread * 0.45;
       const tip = [
-        end[0] + Math.cos(a) * spread * 0.55,
+        end[0] + Math.cos(a) * reach,
         end[1] + 0.12 + rng() * 0.18,
-        end[2] + Math.sin(a) * spread * 0.45,
+        end[2] + Math.sin(a) * depth,
       ];
-      seg(elbow, tip, 0.055, 0.014);
+      if (upper) {
+        // A maple shoot lifts as it divides. A pine bough runs almost level
+        // before its needles turn upward. The unequal arms leave windows of bark.
+        const joint = j === 0 ? sideJoint : fork;
+        const bend = [
+          (joint[0] + tip[0]) * 0.5 + Math.sin(a) * 0.1,
+          joint[1] + (pineTree ? -0.035 : 0.04),
+          (joint[2] + tip[2]) * 0.5 - Math.cos(a) * 0.1,
+        ];
+        seg(joint, bend, j === 1 ? 0.056 : 0.04, 0.03, outerBark);
+        seg(bend, tip, 0.03, 0.012, outerBark);
+      } else {
+        seg(elbow, tip, 0.055, 0.014);
+      }
       const [tx, ty, tz] = p(...tip);
+      const tuft = spread * s * (upper ? (j === 1 ? 0.92 : 0.8) : 1);
       crown(
         splats,
         rng,
         tx,
         ty,
         tz,
-        spread * s * (pineTree ? 0.78 : 0.75),
+        tuft * (pineTree ? 0.78 : 0.75),
         (pineTree ? 0.18 : 0.37) * s,
-        spread * (pineTree ? 0.56 : 0.63) * s,
-        pineTree ? pine : maple,
+        tuft * (pineTree ? 0.56 : 0.63),
+        leaves,
         pineTree ? 22 : 28,
         27,
       );
     }
   }
+  return perch;
 }
 function shrub(splats, rng, form, x, z, s, palette = bush) {
   const y = form.height(x, z);
@@ -189,7 +234,8 @@ function lily(shapes, splats, rng, x, z, flower) {
 }
 export function plantGarden(form, shapes, splats, rng) {
   const plants = new Splats(),
-    wind = [];
+    wind = [],
+    perches = [];
   // Store bend and its slope at each splat's height. Roots have zero travel;
   // the slope also tilts the long, thin splats that make up a grass blade.
   function setBendWeights(ground, flexibility, response) {
@@ -207,9 +253,7 @@ export function plantGarden(form, shapes, splats, rng) {
     [4.55, -2.96, 1.02, true],
     [0.05, -3.88, 0.61, true],
   ]) {
-    const wood = new Shapes();
-    tree(wood, plants, rng, form, x, z, size, evergreen);
-    wood.splatInto(plants, 0.185);
+    perches.push(tree(shapes, plants, rng, form, x, z, size, evergreen));
     setBendWeights(
       form.height(x, z),
       (evergreen ? 0.019 : 0.027) / size,
@@ -384,7 +428,7 @@ export function plantGarden(form, shapes, splats, rng) {
       tint(rng() > 0.45 ? 0xe68440 : 0xc4522d, 0.9 + rng() * 0.21),
     );
   }
-  return plants.mesh({ wind });
+  return { foliage: plants.mesh({ wind }), perches };
 }
 
 export function bridgeAndPath(form, shapes, splats, rng) {

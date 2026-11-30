@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { listPond, releaseKoi } from "@/lib/db/koi";
 import type { KoiDesign } from "@/lib/koi-design";
 import type { createWorld } from "./scene/world";
+import { KoiEntryButton, StillPondEntries, type KoiEntry } from "./koi-entry";
 import styles from "./pond.module.css";
 
 const StudioDialog = dynamic(() => import("./studio-dialog"), { ssr: false });
@@ -12,7 +13,8 @@ type World = ReturnType<typeof createWorld>;
 type PondState =
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "ready"; world: World; next: number | null };
+  | { kind: "still"; entries: KoiEntry[] }
+  | { kind: "ready"; world: World; entries: KoiEntry[] };
 
 export default function KoiPond() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -26,12 +28,10 @@ export default function KoiPond() {
     width: number;
   } | null>(null);
   const [studio, setStudio] = useState(false);
-  const [pages, setPages] = useState<(number | null)[]>([null]);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<PondState>({ kind: "loading" });
   const [note, setNote] = useState("");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const before = pages[pages.length - 1];
 
   const announce = useCallback((message: string) => {
     clearTimeout(timer.current);
@@ -76,15 +76,16 @@ export default function KoiPond() {
     setNote("");
     clearTimeout(timer.current);
     async function load(canvas: HTMLCanvasElement) {
-      const [module, school] = await Promise.all([
+      const [module, fish] = await Promise.all([
         import("./scene/world"),
-        listPond(before),
+        listPond(),
       ]);
       if (!active) return;
+      const entries = fish.filter((koi) => koi.creator || koi.message);
       try {
         const world = module.createWorld(
           canvas,
-          school.fish,
+          fish,
           () => announce("Food scattered"),
           (name: string, phase: string) =>
             announce(
@@ -95,13 +96,9 @@ export default function KoiPond() {
           setBucket,
         );
         worldRef.current = world;
-        setState({ kind: "ready", world, next: school.next });
+        setState({ kind: "ready", world, entries });
       } catch {
-        setState({
-          kind: "error",
-          message:
-            "The garden needs WebGL 2. Enable hardware acceleration to see the pond.",
-        });
+        setState({ kind: "still", entries });
       }
     }
     load(canvas).catch(() => {
@@ -113,7 +110,7 @@ export default function KoiPond() {
       worldRef.current?.dispose();
       worldRef.current = null;
     };
-  }, [nearby, before, attempt, announce]);
+  }, [nearby, attempt, announce]);
 
   const dismiss = useCallback(() => {
     setStudio(false);
@@ -130,6 +127,19 @@ export default function KoiPond() {
     if (!world || worldRef.current !== world) return;
     // Only start the keeper's walk once the shared guestbook has the painting.
     world.release(saved);
+    if (saved.creator || saved.message) {
+      setState((current) =>
+        current.kind === "ready" && current.world === world
+          ? {
+              ...current,
+              entries: [
+                saved,
+                ...current.entries.filter((entry) => entry.id !== saved.id),
+              ],
+            }
+          : current,
+      );
+    }
   }, []);
 
   const ready = state.kind === "ready" ? state : null;
@@ -145,8 +155,11 @@ export default function KoiPond() {
         <canvas
           ref={canvasRef}
           role="img"
-          aria-label="Overhead koi pond with an autumn maple and a footbridge. Tap the water to feed the koi."
+          aria-label="Overhead koi pond with an autumn maple and a footbridge. Select a guest’s koi to read its message, or tap the water to feed the koi."
         />
+        {ready?.entries.map((entry) => (
+          <KoiEntryButton key={entry.id} entry={entry} world={ready.world} />
+        ))}
         {ready && bucket && (
           <button
             ref={bucketRef}
@@ -161,22 +174,37 @@ export default function KoiPond() {
             aria-expanded={studio}
             onClick={() => setStudio(true)}
           >
-            <span className={styles.bucketLabel}>
-              Design your own koi
-            </span>
+            <span className={styles.bucketLabel}>Design your own koi</span>
           </button>
         )}
         {!ready && (
-          <div className={styles.stageMessage} role="status">
-            {state.kind === "error" ? (
+          <div
+            className={
+              state.kind === "still" ? styles.stillPond : styles.stageMessage
+            }
+          >
+            {state.kind === "still" ? (
               <>
-                {state.message}{" "}
+                <p>
+                  The garden needs WebGL 2 to show the swimming koi.{" "}
+                  <button
+                    type="button"
+                    onClick={() => setAttempt((n) => n + 1)}
+                  >
+                    Retry
+                  </button>
+                </p>
+                <StillPondEntries entries={state.entries} />
+              </>
+            ) : state.kind === "error" ? (
+              <>
+                <span role="status">{state.message}</span>{" "}
                 <button type="button" onClick={() => setAttempt((n) => n + 1)}>
                   Retry
                 </button>
               </>
             ) : (
-              "Opening the garden…"
+              <span role="status">Opening the garden…</span>
             )}
           </div>
         )}
@@ -184,19 +212,8 @@ export default function KoiPond() {
           {note}
         </span>
       </div>
-      {ready && (pages.length > 1 || ready.next !== null) && (
-        <nav className={styles.pagination} aria-label="Schools of koi">
-          {pages.length > 1 && (
-            <button onClick={() => setPages((p) => p.slice(0, -1))}>
-              Newer koi
-            </button>
-          )}
-          {ready.next !== null && (
-            <button onClick={() => setPages((p) => [...p, ready.next])}>
-              Earlier koi
-            </button>
-          )}
-        </nav>
+      {ready && ready.entries.length > 0 && (
+        <p className={styles.touchHint}>Tap the water to find messages.</p>
       )}
       {studio && ready && (
         <StudioDialog

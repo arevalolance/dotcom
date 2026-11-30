@@ -1,0 +1,26 @@
+diff --git a/dist/commands/BuildCommand.js b/dist/commands/BuildCommand.js
+index 17ef19082c821de94e06dc468dbff62217b272cd..cb19f23601e5e88724b5439040b964fd55e41e0c 100644
+--- a/dist/commands/BuildCommand.js
++++ b/dist/commands/BuildCommand.js
+@@ -4,7 +4,7 @@ import { BaseCommand } from './_BaseCommand.js';
+ export class BuildCommand extends BaseCommand {
+     constructor() {
+         super(...arguments);
+-        this.executeSafe = () => pipe(this.clearCacheIfNeeded(), T.chain(() => core.getConfig({ configPath: this.configPath })), T.tap((config) => (config.source.options.disableImportAliasWarning ? T.unit : T.fork(core.validateTsconfig))), T.chain((config) => core.generateDotpkg({ config, verbose: this.verbose })), T.tap(core.logGenerateInfo), OT.withSpan('@contentlayer/cli/commands/BuildCommand:executeSafe'));
++        this.executeSafe = () => pipe(this.clearCacheIfNeeded(), T.chain(() => core.getConfig({ configPath: this.configPath })), T.tap((config) => (config.source.options.disableImportAliasWarning ? T.unit : T.fork(core.validateTsconfig))), T.chain((config) => core.generateDotpkg({ config, verbose: this.verbose })), T.chain(core.logGenerateInfo), OT.withSpan('@contentlayer/cli/commands/BuildCommand:executeSafe'));
+     }
+ }
+ BuildCommand.paths = [['build']];
+diff --git a/src/commands/BuildCommand.ts b/src/commands/BuildCommand.ts
+index 4d96bc33bc11e85ba68d87a920183d0f3c0df95a..6ce31d9ee25d5c46f555b2e1ccf9a8c47a83ad57 100644
+--- a/src/commands/BuildCommand.ts
++++ b/src/commands/BuildCommand.ts
+@@ -24,7 +24,7 @@ export class BuildCommand extends BaseCommand {
+       T.chain(() => core.getConfig({ configPath: this.configPath })),
+       T.tap((config) => (config.source.options.disableImportAliasWarning ? T.unit : T.fork(core.validateTsconfig))),
+       T.chain((config) => core.generateDotpkg({ config, verbose: this.verbose })),
+-      T.tap(core.logGenerateInfo),
++      T.chain(core.logGenerateInfo),
+       OT.withSpan('@contentlayer/cli/commands/BuildCommand:executeSafe'),
+     )
+ }

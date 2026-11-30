@@ -2,16 +2,22 @@
 
 import { useEffect, useRef } from "react";
 import {
-  X,
-  Paintbrush,
+  ChevronDown,
+  Dices,
   Eraser,
-  PaintBucket,
-  Undo2,
-  Redo2,
   Fish,
+  MessageSquare,
+  PaintBucket,
+  Paintbrush,
+  Plus,
+  Redo2,
+  Undo2,
+  X,
 } from "lucide-react";
-import type { KoiDesign } from "@/lib/koi-design";
+import { Button } from "@/components/ui/button";
+import { guestbookLimits, type KoiDesign } from "@/lib/koi-design";
 import { initStudio } from "./studio";
+import "allo-font";
 import "./studio.css";
 
 interface StudioProps {
@@ -30,15 +36,13 @@ export default function StudioDialog({
     if (dialogRef.current)
       return initStudio(dialogRef.current, templates, onRelease, onDismiss);
   }, [templates, onRelease, onDismiss]);
+
   return (
     <dialog ref={dialogRef} id="koi-studio" aria-labelledby="studio-title">
-      <div className="studio-heading">
+      <header className="studio-heading">
         <div>
           <h2 id="studio-title">Koi studio</h2>
-          <p>
-            Paint your koi and give it a name. It will swim here for the next
-            visitor.
-          </p>
+          <p>Paint a koi for the next visitor to find.</p>
         </div>
         <button
           type="button"
@@ -48,93 +52,100 @@ export default function StudioDialog({
         >
           <X aria-hidden="true" />
         </button>
-      </div>
+      </header>
       <form>
         <fieldset>
           <div className="studio-workspace">
-            <div className="fish-workspace">
-              <div className="fish-preview">
-                <canvas
-                  id="paint-canvas"
-                  tabIndex={0}
-                  aria-label="Paint on the koi. Use arrow keys to move the brush and Space to paint."
-                  aria-describedby="paint-tip"
-                ></canvas>
-                <div id="brush-cursor" hidden></div>
-                <div className="view-switch" aria-label="Koi preview mode">
-                  <button type="button" id="paint-view" aria-pressed="true">
-                    Paint
-                  </button>
-                  <button type="button" id="swim-view" aria-pressed="false">
-                    Test swim
-                  </button>
-                </div>
-              </div>
-              <div className="paint-toolbar">
-                <div
-                  className="paint-tools"
-                  role="group"
-                  aria-label="Painting tool"
-                >
-                  <button type="button" id="brush" aria-pressed="true">
-                    <Paintbrush aria-hidden="true" />
-                    Brush
-                  </button>
-                  <button type="button" id="eraser" aria-pressed="false">
-                    <Eraser aria-hidden="true" />
-                    Eraser
-                  </button>
-                  <button
-                    type="button"
-                    id="fill"
-                    title="Fill the entire koi with this pigment"
-                  >
-                    <PaintBucket aria-hidden="true" />
-                    Fill coat
-                  </button>
-                </div>
-                <div className="history-tools">
-                  <button
-                    type="button"
-                    id="undo"
-                    className="studio-icon"
-                    aria-label="Undo stroke"
-                    title="Undo stroke"
-                    disabled
-                  >
-                    <Undo2 aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    id="redo"
-                    className="studio-icon"
-                    aria-label="Redo stroke"
-                    title="Redo stroke"
-                    disabled
-                  >
-                    <Redo2 aria-hidden="true" />
-                  </button>
-                </div>
-              </div>
-              <p id="paint-tip">Drag across the fish to paint its markings.</p>
-            </div>
-            <div className="studio-controls">
-              <label className="field-label" htmlFor="koi-source">
-                Starting koi
+            <div className="studio-preview-header">
+              <label className="studio-template">
+                <span className="sr-only">Starting koi</span>
+                <Fish aria-hidden="true" />
+                <select id="koi-source" />
+                <ChevronDown aria-hidden="true" />
               </label>
-              <select id="koi-source"></select>
-              <div className="pigment-label">
-                <span className="field-label" id="pigment-label">
-                  Pigment
-                </span>
-                <span id="pigment-name"></span>
+              <div
+                className="view-switch"
+                role="group"
+                aria-label="Koi preview mode"
+              >
+                <button type="button" id="paint-view" aria-pressed="true">
+                  Paint
+                </button>
+                <button type="button" id="swim-view" aria-pressed="false">
+                  Test swim
+                </button>
+              </div>
+            </div>
+            <div className="fish-preview">
+              <canvas
+                id="paint-canvas"
+                tabIndex={0}
+                aria-label="Paint on the koi. Use arrow keys to move the brush and Space to paint."
+                aria-describedby="paint-tip"
+              />
+              <div id="brush-cursor" hidden />
+              <p id="paint-tip">Drag on the koi to paint.</p>
+            </div>
+            <div className="paint-toolbar">
+              <div
+                className="paint-tools"
+                role="group"
+                aria-label="Painting tool"
+              >
+                <button type="button" id="brush" aria-pressed="true">
+                  <Paintbrush aria-hidden="true" /> Brush
+                </button>
+                <button type="button" id="eraser" aria-pressed="false">
+                  <Eraser aria-hidden="true" /> Eraser
+                </button>
+                <button
+                  type="button"
+                  id="fill"
+                  title="Fill the entire koi with this pigment"
+                >
+                  <PaintBucket aria-hidden="true" /> Fill coat
+                </button>
+              </div>
+              <div
+                className="history-tools"
+                role="group"
+                aria-label="Stroke history"
+              >
+                <button
+                  type="button"
+                  id="undo"
+                  className="studio-icon"
+                  aria-label="Undo stroke"
+                  title="Undo stroke"
+                  disabled
+                >
+                  <Undo2 aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  id="redo"
+                  className="studio-icon"
+                  aria-label="Redo stroke"
+                  title="Redo stroke"
+                  disabled
+                >
+                  <Redo2 aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="studio-settings">
+            <div>
+              <div className="studio-label">
+                <span id="pigment-label">Pigment</span>
+                <span id="pigment-name" />
               </div>
               <div id="pigments" role="group" aria-labelledby="pigment-label">
                 <label
                   className="custom-pigment"
                   title="Choose a custom pigment"
                 >
-                  <span aria-hidden="true">+</span>
+                  <Plus aria-hidden="true" />
                   <input
                     type="color"
                     id="custom-ink"
@@ -143,7 +154,9 @@ export default function StudioDialog({
                   />
                 </label>
               </div>
-              <span className="field-label" id="size-label">
+            </div>
+            <div>
+              <span className="studio-label" id="size-label">
                 Brush size
               </span>
               <div
@@ -152,38 +165,89 @@ export default function StudioDialog({
                 aria-labelledby="size-label"
               >
                 <button type="button" data-radius="0" aria-pressed="false">
-                  <i></i>Fine
+                  <i />
+                  Fine
                 </button>
                 <button type="button" data-radius="1" aria-pressed="true">
-                  <i></i>Medium
+                  <i />
+                  Medium
                 </button>
                 <button type="button" data-radius="2" aria-pressed="false">
-                  <i></i>Broad
+                  <i />
+                  Broad
                 </button>
               </div>
             </div>
           </div>
+          <details className="guestbook-signature group border-t border-border">
+            <summary className="flex min-h-11 items-center gap-2 cursor-pointer font-medium">
+              <MessageSquare aria-hidden="true" />
+              Sign the guestbook
+              <span className="ml-auto text-xs font-normal text-muted-foreground">
+                Optional
+              </span>
+              <ChevronDown
+                aria-hidden="true"
+                className="group-open:rotate-180"
+              />
+            </summary>
+            <p className="mb-3 text-sm text-muted-foreground">
+              Anyone who selects your koi in the pond can read your message and signature.
+            </p>
+            <label className="studio-label" htmlFor="guestbook-message">
+              Message{" "}
+              <span className="text-xs font-normal text-muted-foreground">
+                Up to {guestbookLimits.message} characters
+              </span>
+            </label>
+            <textarea
+              id="guestbook-message"
+              className="guestbook-input"
+              rows={2}
+              maxLength={guestbookLimits.message}
+            />
+            <label className="studio-label mt-3" htmlFor="guestbook-creator">
+              Your name
+            </label>
+            <input
+              id="guestbook-creator"
+              className="guestbook-input mb-4"
+              autoComplete="nickname"
+              placeholder="Anonymous"
+              maxLength={guestbookLimits.creator}
+            />
+          </details>
           <div className="studio-footer">
             <div className="name-field">
-              <label className="field-label" htmlFor="koi-name">
+              <label className="studio-label" htmlFor="koi-name">
                 Koi name
               </label>
-              <input
-                id="koi-name"
-                required
-                maxLength={36}
-                placeholder="Name your koi"
-                autoComplete="off"
-              />
+              <div className="studio-name-input">
+                <input
+                  id="koi-name"
+                  required
+                  maxLength={36}
+                  placeholder="Name your koi"
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <button
+                  type="button"
+                  id="random-name"
+                  aria-label="Suggest a random koi name"
+                >
+                  <Dices aria-hidden="true" /> Suggest
+                </button>
+              </div>
+              <span id="name-suggestion" className="sr-only" role="status" />
             </div>
-            <button type="submit" className="release-button" id="release">
-              <Fish aria-hidden="true" />
+            <Button type="submit" className="rounded-full" id="release">
               <span id="release-label">Release into pond</span>
-            </button>
+            </Button>
           </div>
         </fieldset>
       </form>
-      <p id="studio-error" role="alert" hidden></p>
+      <p id="studio-error" role="alert" hidden />
     </dialog>
   );
 }

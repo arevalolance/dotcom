@@ -3,6 +3,9 @@ import { Shapes, Splats, randomFrom } from "./art.js";
 import { landform, buildTerrain, createWater, WATER } from "./terrain.js";
 import { plantGarden, bridgeAndPath, driftingLeaves } from "./planting.js";
 import { pondLife } from "./koi.js";
+import { guestLetter, studioBrush } from "./pond-icons.js";
+import { pondInsects } from "./pond-insects.js";
+import { pondBirds } from "./pond-birds.js";
 
 function lightField(renderer, clouds, water) {
   const size = 1536;
@@ -99,7 +102,7 @@ export function createWorld(
     splats = new Splats();
   const form = landform(seed);
   buildTerrain(form, shapes, splats, rng);
-  const foliage = plantGarden(form, shapes, splats, rng);
+  const { foliage, perches } = plantGarden(form, shapes, splats, rng);
   const bridgePosition = bridgeAndPath(form, shapes, splats, rng);
   shapes.splatInto(splats, 0.185);
   const cloud = splats.mesh();
@@ -119,32 +122,117 @@ export function createWorld(
   const center = footprint.getCenter(new THREE.Vector2());
   camera.position.set(center.x, 20, center.y);
   camera.lookAt(center.x, 0, center.y);
+  camera.updateMatrixWorld();
   const water = createWater(form);
   const pond = pondLife(form, rng, {
     bridgePosition,
+    savedDesigns,
     reducedMotion: () => motionPreference.matches,
     onRelease,
+    onSwim: water.waves.disturb,
   });
   const leaves = driftingLeaves(form, rng);
   leaves.update(0);
-  const shadows = lightField(renderer, [cloud, foliage], water);
+  const insects = pondInsects(form);
+  const birds = pondBirds(form, perches);
+  const shadows = lightField(renderer, [cloud, foliage], water.bed);
   const garden = new THREE.Group();
-  garden.add(water, cloud, foliage, pond.group, leaves.mesh);
+  garden.add(water.bed, water.surface, cloud, foliage, pond.group, leaves.mesh, insects.group, birds.group);
   scene.add(garden);
-  for (const design of savedDesigns) pond.putDesign(design, false);
   pond.update(0, 0);
   const stage = canvas.parentElement;
   const bucketCenter = new THREE.Vector3();
+  const brush = studioBrush();
+  garden.add(brush);
+  const entryButtons = new Map();
+  const letterArt = guestLetter();
+  const fishPoint = new THREE.Vector3();
+  let stageWidth = 0;
+  let stageHeight = 0;
+  let unitsPerPixel = 0;
+  let letterWidth = 0;
+  let readingId = null;
+  let touchRevealUntil = 0;
+  let pointerInPond = null;
+  const previewEntry = { hover: null, focus: null };
+  function pondPoint(event) {
+    const rect = stage.getBoundingClientRect();
+    return {
+      x: camera.position.x + (event.clientX - rect.left - rect.width / 2) * unitsPerPixel,
+      z: camera.position.z + (event.clientY - rect.top - rect.height / 2) * unitsPerPixel,
+    };
+  }
+  function nearestEntry(point, radius, candidates) {
+    let closest;
+    let distance = radius * unitsPerPixel;
+    for (const [fish, { button, letter }] of entryButtons) {
+      if (fish.carried || (candidates && !candidates.has(button))) continue;
+      const body = fish.mesh.position;
+      let gap = Math.hypot(point.x - body.x, point.z - body.z);
+      if (candidates && letter.visible) {
+        gap = Math.min(gap, Math.hypot(point.x - letter.position.x, point.z - letter.position.z));
+      }
+      if (gap < distance) {
+        closest = fish;
+        distance = gap;
+      }
+    }
+    return closest;
+  }
+  function positionEntry(fish, { button, letter }) {
+    button.hidden = fish.carried || !unitsPerPixel;
+    if (button.hidden) return;
+    fishPoint.copy(fish.mesh.position).project(camera);
+    const x = ((fishPoint.x + 1) * stageWidth) / 2;
+    const y = ((1 - fishPoint.y) * stageHeight) / 2;
+    button.style.translate = `${x.toFixed(1)}px ${y.toFixed(1)}px`;
+    button.style.setProperty("--heading", `${fish.heading.toFixed(3)}rad`);
+    if (!letter.visible) return;
+    // Float the letter just outside the same shoulder throughout a turn.
+    const forwardX = Math.cos(fish.heading), forwardZ = Math.sin(fish.heading);
+    const shoulder = 0.12 * fish.scale;
+    const clearance = 0.17 * fish.scale + letterWidth * 0.53;
+    const dx = shoulder * forwardX + clearance * forwardZ;
+    const dz = shoulder * forwardZ - clearance * forwardX;
+    letter.position.copy(fish.mesh.position);
+    letter.position.x += dx;
+    letter.position.z += dz;
+    button.style.setProperty("--letter-x", `${(dx / unitsPerPixel).toFixed(1)}px`);
+    button.style.setProperty("--letter-y", `${(dz / unitsPerPixel).toFixed(1)}px`);
+  }
+  function sizeEntry(fish, entry) {
+    if (!unitsPerPixel) return;
+    entry.button.style.setProperty("--fish-length", `${1.55 * fish.scale / unitsPerPixel}px`);
+    entry.letter.scale.setScalar(letterWidth);
+    positionEntry(fish, entry);
+  }
+  function fadeLetter(entry, show, dt) {
+    const target = show ? 1 : 0;
+    if (entry.reveal === target) return;
+    if (motionPreference.matches) entry.reveal = target;
+    else if (show) entry.reveal = Math.min(1, entry.reveal + dt / 0.24);
+    else entry.reveal = Math.max(0, entry.reveal - dt / 0.32);
+    entry.letter.material.uniforms.splatOpacity.value = THREE.MathUtils.smoothstep(entry.reveal, 0, 1);
+    entry.letter.visible = entry.reveal > 0;
+    entry.button.toggleAttribute("data-letter-visible", entry.letter.visible);
+  }
   let parkedBucket;
   function positionBucketButton() {
     parkedBucket = pond.parkedBucket;
+    brush.visible = Boolean(parkedBucket);
     if (!parkedBucket) {
       onBucketPosition(null);
       return;
     }
     bucketCenter.set(0, 0.5, 0);
-    parkedBucket.localToWorld(bucketCenter).project(camera);
+    parkedBucket.localToWorld(bucketCenter);
     const diameter = 1.48 * parkedBucket.scale.x;
+    // Rest the brush across the outer lip, clear of the handle.
+    brush.position.copy(bucketCenter);
+    brush.position.x += diameter * 0.4;
+    brush.position.y += diameter * 0.25;
+    brush.scale.setScalar(letterWidth);
+    bucketCenter.project(camera);
     onBucketPosition({
       x: (1 + bucketCenter.x) * 50,
       y: (1 - bucketCenter.y) * 50,
@@ -154,15 +242,22 @@ export function createWorld(
   function size() {
     const { width, height } = stage.getBoundingClientRect();
     if (!width || !height) return;
+    stageWidth = width;
+    stageHeight = height;
     const aspect = width / height;
     const span = footprint.getSize(new THREE.Vector2());
-    const halfHeight = (Math.max(span.y, span.x / aspect) * 1.045) / 2;
+    const halfHeight = Math.max(span.y, span.x / aspect) / 2;
     camera.left = -halfHeight * aspect;
     camera.right = halfHeight * aspect;
     camera.top = halfHeight;
     camera.bottom = -halfHeight;
     camera.updateProjectionMatrix();
+    unitsPerPixel = (camera.right - camera.left) / width;
+    insects.size(unitsPerPixel);
+    birds.size(unitsPerPixel);
+    letterWidth = Math.min(16, Math.max(11, width * 0.017)) * unitsPerPixel;
     positionBucketButton();
+    for (const [fish, entry] of entryButtons) sizeEntry(fish, entry);
     // Render directly on a small integer pixel grid; CSS scales the canvas with nearest-neighbour sampling.
     const scale = Math.max(1.0, Math.min(2.15, width / 540));
     renderer.setSize(
@@ -182,13 +277,28 @@ export function createWorld(
     const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.065) : 0;
     lastTime = now;
     worldTime += dt;
-    water.material.uniforms.time.value = worldTime;
+    birds.update(dt, motionPreference.matches);
     if (!motionPreference.matches) {
       breezeTime += dt;
+      water.bed.material.uniforms.time.value = breezeTime;
       foliage.material.uniforms.breezeTime.value = breezeTime;
       leaves.update(breezeTime);
+      insects.update(breezeTime);
     }
-    pond.update(worldTime, dt);
+    pond.update(worldTime, dt, readingId);
+    water.waves.update(dt);
+    pond.highlight(
+      readingId ?? previewEntry.focus ?? previewEntry.hover,
+      breezeTime,
+    );
+    const nearby = pointerInPond && nearestEntry(pointerInPond, 84);
+    const hoverId = previewEntry.hover ?? nearby?.id;
+    for (const [fish, entry] of entryButtons) {
+      const show = !fish.carried && readingId === null &&
+        (fish.id === hoverId || fish.id === previewEntry.focus || now < touchRevealUntil);
+      fadeLetter(entry, show, dt);
+      positionEntry(fish, entry);
+    }
     if (parkedBucket !== pond.parkedBucket) positionBucketButton();
     renderer.render(scene, camera);
     animation = requestAnimationFrame(frame);
@@ -203,6 +313,30 @@ export function createWorld(
     plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -WATER);
   let down;
   const events = new AbortController();
+  function trackPointer(event) {
+    pointerInPond = event.pointerType === "touch" || event.target.closest("button:not([data-koi-entry])")
+      ? null
+      : pondPoint(event);
+  }
+  stage.addEventListener("pointermove", trackPointer, { signal: events.signal });
+  stage.addEventListener("pointerdown", trackPointer, { signal: events.signal });
+  stage.addEventListener("pointerleave", () => { pointerInPond = null; }, { signal: events.signal });
+  // Feeding draws koi together. Resolve overlapping touch targets by their
+  // painted positions so the note belongs to the fish or letter under the finger.
+  stage.addEventListener("click", (event) => {
+    const trigger = event.target.closest("button[data-koi-entry]");
+    if (!trigger || event.detail === 0) return;
+    const candidates = new Set(document.elementsFromPoint(event.clientX, event.clientY)
+      .map((element) => element.closest("button[data-koi-entry]")).filter(Boolean));
+    if (candidates.size < 2) return;
+    const fish = nearestEntry(pondPoint(event), Infinity, candidates);
+    const button = entryButtons.get(fish)?.button;
+    if (button && button !== trigger) {
+      event.preventDefault();
+      event.stopPropagation();
+      button.click();
+    }
+  }, { capture: true, signal: events.signal });
   canvas.addEventListener(
     "pointerdown",
     (event) => {
@@ -236,6 +370,7 @@ export function createWorld(
         ray.setFromCamera(v, camera);
         const p = ray.ray.intersectPlane(plane, new THREE.Vector3());
         if (p && form.dist(p.x, p.z) < -0.63) {
+          if (e.pointerType === "touch") touchRevealUntil = performance.now() + 4000;
           pond.feed(p.x, p.z);
           onFeed();
         }
@@ -246,6 +381,37 @@ export function createWorld(
   );
   return {
     templates: pond.templates,
+    bindEntryButton(id, button) {
+      const fish = pond.findGuestKoi(id);
+      if (!fish) return;
+      const letter = letterArt.clone();
+      letter.material = letterArt.material.clone();
+      garden.add(letter);
+      const entry = { button, letter, reveal: 0 };
+      entryButtons.set(fish, entry);
+      sizeEntry(fish, entry);
+      return () => {
+        button.removeAttribute("data-letter-visible");
+        garden.remove(letter);
+        letter.material.dispose();
+        entryButtons.delete(fish);
+        if (readingId === id) readingId = null;
+        if (previewEntry.hover === id) previewEntry.hover = null;
+        if (previewEntry.focus === id) previewEntry.focus = null;
+      };
+    },
+    hoverEntry(id) {
+      previewEntry.hover = id;
+    },
+    focusEntry(id) {
+      previewEntry.focus = id;
+    },
+    readEntry(id, open) {
+      if (open) {
+        readingId = id;
+        touchRevealUntil = 0;
+      } else if (readingId === id) readingId = null;
+    },
     get bucketParked() {
       return Boolean(pond.parkedBucket);
     },
@@ -258,8 +424,8 @@ export function createWorld(
       visibility.disconnect();
       resize.disconnect();
       cancelAnimationFrame(animation);
-      const geometries = new Set(),
-        materials = new Set();
+      const geometries = new Set([letterArt.geometry]),
+        materials = new Set([letterArt.material]);
       scene.traverse((part) => {
         if (!part.isMesh) return;
         if (part.isInstancedMesh) part.dispose();
@@ -269,6 +435,7 @@ export function createWorld(
       for (const geometry of geometries) geometry.dispose();
       for (const material of materials) material.dispose();
       shadows.dispose();
+      water.waves.texture.dispose();
       pond.dispose();
       renderer.dispose();
     },
