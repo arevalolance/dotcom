@@ -20,6 +20,8 @@ npm install
 npm run dev
 ```
 
+The footer pond stores released koi in PostgreSQL. With `POSTGRES_URL` set for the site’s guestbook database, run `pnpm db:migrate` before deploying the pond. The migration adds `guestbook_koi` alongside the original signatures.
+
 _More over-engineered features and fun stuff are coming soon._
 
 ---

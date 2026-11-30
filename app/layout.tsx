@@ -70,8 +70,8 @@ export default function RootLayout({
 					inter.className,
 				)}
 			>
-				{/* Fixed navbar positioned close to main content */}
-				<aside className="fixed left-1/2 top-23 z-10 hidden md:block -translate-x-94">
+				{/* Let the homepage navigation scroll away before the wide pond reaches it. */}
+				<aside className="fixed in-[body:has(#guestbook)]:absolute left-1/2 top-23 z-10 hidden md:block -translate-x-94">
 					<SideNavbar />
 				</aside>
 

@@ -1,0 +1,141 @@
+.pond {
+  align-self: center;
+  width: calc(100vw - 2rem);
+  max-width: 1080px;
+  display: grid;
+  gap: 10px;
+  margin-bottom: 16px;
+  scroll-margin-block: 24px;
+}
+.heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.heading h2 {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+}
+.heading p,
+.school {
+  color: #596458;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.heading p {
+  margin-top: 2px;
+}
+.design,
+.feed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.design {
+  background: #344c3f;
+  color: #fffdf0;
+  padding: 8px 12px;
+}
+.design:hover {
+  background: #243d30;
+}
+.design:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1.9;
+}
+.stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  touch-action: pan-y pinch-zoom;
+  cursor: crosshair;
+}
+.count,
+.feed,
+.note {
+  position: absolute;
+}
+.count {
+  top: 9px;
+  left: 10px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--background);
+  color: var(--muted-foreground);
+  padding: 3px 7px;
+  font:
+    10px/1.3 ui-monospace,
+    monospace;
+}
+.feed {
+  right: 9px;
+  bottom: 9px;
+  color: #344737;
+  background: #f1efdb;
+  padding: 5px 9px;
+}
+.note {
+  bottom: 9px;
+  left: 10px;
+  max-width: calc(100% - 106px);
+  border-radius: 5px;
+  padding: 5px 8px;
+  background: #f7f5e9;
+  color: #334938;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.note:empty {
+  padding: 0;
+}
+.stageMessage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.stageMessage button,
+.school nav button {
+  text-decoration: underline;
+  cursor: pointer;
+}
+.school {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.school summary {
+  cursor: pointer;
+}
+.school ul {
+  margin-top: 5px;
+  padding-left: 15px;
+  overflow-wrap: anywhere;
+  list-style: disc;
+}
+.school nav {
+  display: flex;
+  gap: 8px;
+}

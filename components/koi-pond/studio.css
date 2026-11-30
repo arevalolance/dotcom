@@ -1,0 +1,352 @@
+#koi-studio {
+  --serif: Georgia, serif;
+  --border: #ccd2c4;
+  margin: auto;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #f7f6ef;
+  color: #314134;
+  box-shadow: 0 18px 80px #11241a44;
+  letter-spacing: normal;
+}
+#koi-studio button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+#koi-studio button:disabled {
+  cursor: default;
+}
+#koi-studio button svg {
+  width: 16px;
+  height: 16px;
+}
+#koi-studio fieldset {
+  min-width: 0;
+}
+#koi-studio .release-button {
+  background: #344c3f;
+  color: #fffdf0;
+  border: 1px solid #2f4638;
+  border-radius: 7px;
+  min-height: 38px;
+  padding: 9px 15px;
+  font-size: 13px;
+  font-weight: 500;
+}
+#koi-studio .release-button:hover {
+  background: #243d30;
+}
+#koi-studio {
+  width: min(900px, calc(100vw - 36px));
+  padding: 26px 28px 23px;
+  max-height: calc(100dvh - 34px);
+  overscroll-behavior: contain;
+}
+#koi-studio::backdrop {
+  background: #15271dd6;
+}
+#koi-studio .studio-heading,
+#koi-studio .studio-footer,
+#koi-studio .paint-toolbar,
+#koi-studio .history-tools,
+#koi-studio .paint-tools,
+#koi-studio .pigment-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#koi-studio .studio-heading {
+  align-items: flex-start;
+  margin-bottom: 20px;
+}
+#koi-studio .studio-heading h2 {
+  font: 400 46px/0.99 var(--serif);
+  letter-spacing: -1.4px;
+}
+#koi-studio .studio-heading p,
+#koi-studio #paint-tip {
+  font-size: 13px;
+  color: #657263;
+  margin: 8px 0 0;
+  line-height: 1.45;
+}
+#koi-studio .studio-icon {
+  width: 31px;
+  height: 31px;
+  border: 1px solid #ccd2c4;
+  border-radius: 7px;
+  background: #fffdf534;
+}
+#koi-studio .studio-icon:disabled {
+  opacity: 0.36;
+  cursor: default;
+}
+#koi-studio .studio-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.72fr) minmax(225px, 1fr);
+  gap: 24px;
+}
+#koi-studio .fish-preview {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  aspect-ratio: 1.91;
+  border-radius: 9px;
+  background-color: #24605c;
+  background-image: radial-gradient(#c4e4c222 0.65px, transparent 0.95px),
+    radial-gradient(ellipse at 46% 55%, #397d72, #286761 65%, #205451);
+  background-size:
+    14px 14px,
+    100% 100%;
+}
+#koi-studio #paint-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+  touch-action: none;
+  cursor: crosshair;
+}
+#koi-studio #paint-canvas:focus-visible {
+  outline-offset: -3px;
+}
+#koi-studio .view-switch {
+  position: absolute;
+  left: 11px;
+  top: 10px;
+  display: flex;
+  padding: 3px;
+  background: #1d423ecc;
+  border: 1px solid #c5d9be40;
+  border-radius: 6px;
+  gap: 2px;
+}
+#koi-studio .view-switch button {
+  padding: 4px 9px;
+  color: #dce8d4;
+  font-size: 11px;
+  border-radius: 3px;
+  line-height: 1.3;
+}
+#koi-studio .view-switch button[aria-pressed="true"] {
+  color: #294539;
+  background: #eef0da;
+}
+#koi-studio #brush-cursor {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  outline: 1px solid #193e38;
+  box-shadow: inset 0 0 0 1px #fffcdf;
+  border-radius: 50%;
+}
+#koi-studio #brush-cursor.erasing {
+  border-radius: 2px;
+}
+#koi-studio .paint-toolbar {
+  margin-top: 9px;
+  padding: 5px 0;
+  gap: 10px;
+}
+#koi-studio .paint-tools,
+#koi-studio .history-tools {
+  gap: 4px;
+}
+#koi-studio .paint-tools button,
+#koi-studio .brush-sizes button {
+  min-height: 31px;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  font-size: 12px;
+  gap: 5px;
+}
+#koi-studio .paint-tools button[aria-pressed="true"],
+#koi-studio .brush-sizes button[aria-pressed="true"] {
+  background: #e4e9dc;
+  border-color: #b8c6b3;
+  color: #294433;
+}
+#koi-studio .paint-tools svg,
+#koi-studio .history-tools svg {
+  width: 14px;
+  height: 14px;
+}
+#koi-studio #paint-tip {
+  margin: 1px 0 0;
+  font-size: 12px;
+}
+#koi-studio .studio-controls select,
+#koi-studio .name-field input {
+  font-size: 14px;
+  color: #334538;
+  border: 1px solid #bec7b9;
+  background: #fcfbf5;
+  border-radius: 6px;
+  height: 37px;
+  width: 100%;
+  padding: 0 10px;
+}
+#koi-studio .field-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 7px;
+}
+#koi-studio .pigment-label {
+  margin-top: 18px;
+  align-items: baseline;
+}
+#koi-studio #pigment-name {
+  color: #71806e;
+  font-size: 11px;
+}
+#koi-studio #pigments {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+  max-width: 280px;
+  margin: 1px 2px 20px;
+}
+#koi-studio #pigments button,
+#koi-studio .custom-pigment {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: 100%;
+  max-width: 30px;
+  padding: 0;
+  border: 1px solid #46584242;
+  border-radius: 50%;
+  cursor: pointer;
+}
+#koi-studio #pigments button[aria-pressed="true"],
+#koi-studio .custom-pigment.selected {
+  outline: 2px solid #425d49;
+  outline-offset: 2px;
+}
+#koi-studio .custom-pigment {
+  background: conic-gradient(
+    from 40deg,
+    #da9b82,
+    #d5bb82,
+    #8fb292,
+    #83aeb6,
+    #b89ebc,
+    #da9b82
+  );
+  font-size: 18px;
+  line-height: 1;
+  color: #263529;
+}
+#koi-studio .custom-pigment input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+#koi-studio .custom-pigment:focus-within {
+  outline: 2px solid #d67947;
+  outline-offset: 2px;
+}
+#koi-studio .brush-sizes {
+  display: flex;
+  gap: 4px;
+}
+#koi-studio .brush-sizes button {
+  border-color: #d4d9ce;
+  flex: 1;
+  padding: 4px 6px;
+}
+#koi-studio .brush-sizes i {
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+  border-radius: 50%;
+}
+#koi-studio .brush-sizes [data-radius="1"] i {
+  width: 7px;
+  height: 7px;
+}
+#koi-studio .brush-sizes [data-radius="2"] i {
+  width: 10px;
+  height: 10px;
+}
+#koi-studio .studio-footer {
+  border-top: 1px solid var(--border);
+  margin-top: 18px;
+  padding-top: 15px;
+  gap: 16px;
+  align-items: flex-end;
+}
+#koi-studio .name-field {
+  flex: 1;
+  max-width: 320px;
+}
+#koi-studio .name-field .field-label {
+  margin-bottom: 4px;
+}
+#koi-studio .release-button {
+  min-height: 38px;
+}
+#koi-studio #studio-error {
+  font-size: 13px;
+  color: #993d2c;
+}
+@media (max-width: 660px) {
+  #koi-studio {
+    padding: 19px 16px;
+    width: min(470px, calc(100vw - 18px));
+    max-height: calc(100dvh - 14px);
+  }
+  #koi-studio .studio-workspace {
+    grid-template-columns: 1fr;
+    gap: 15px;
+  }
+  #koi-studio .studio-heading {
+    margin-bottom: 14px;
+  }
+  #koi-studio .studio-heading h2 {
+    font-size: 37px;
+  }
+  #koi-studio .fish-preview {
+    aspect-ratio: 2;
+  }
+  #koi-studio .studio-controls {
+    display: block;
+  }
+  #koi-studio .pigment-label {
+    margin-top: 12px;
+  }
+  #koi-studio #pigments {
+    margin: 1px 3px 13px;
+  }
+  #koi-studio .studio-footer {
+    margin-top: 14px;
+  }
+  #koi-studio .name-field {
+    min-width: 0;
+  }
+  #koi-studio .release-button {
+    white-space: nowrap;
+  }
+}
+@media (max-width: 360px) {
+  #koi-studio .studio-footer {
+    flex-wrap: wrap;
+  }
+  #koi-studio .name-field,
+  #koi-studio .release-button {
+    width: 100%;
+    flex: auto;
+  }
+}
