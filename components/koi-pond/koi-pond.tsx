@@ -2,21 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { Fish, Paintbrush } from "lucide-react";
+import { Paintbrush } from "lucide-react";
 import { listPond, releaseKoi } from "@/lib/db/koi";
 import type { KoiDesign } from "@/lib/koi-design";
-import { templateNames } from "@/lib/koi-coat";
 import type { createWorld } from "./scene/world";
-import SignatureArchive from "./signature-archive";
 import styles from "./pond.module.css";
 
 const StudioDialog = dynamic(() => import("./studio-dialog"), { ssr: false });
 type World = ReturnType<typeof createWorld>;
-type School = Awaited<ReturnType<typeof listPond>>;
 type PondState =
   | { kind: "loading" }
   | { kind: "error"; message: string }
-  | { kind: "ready"; world: World; school: School };
+  | { kind: "ready"; world: World; next: number | null };
 
 export default function KoiPond() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -92,7 +89,7 @@ export default function KoiPond() {
             ),
         );
         worldRef.current = world;
-        setState({ kind: "ready", world, school });
+        setState({ kind: "ready", world, next: school.next });
       } catch {
         setState({
           kind: "error",
@@ -123,20 +120,6 @@ export default function KoiPond() {
     if (!world || worldRef.current !== world) return;
     // Only start the keeper's walk once the shared guestbook has the painting.
     world.release(saved);
-    setState((current) =>
-      current.kind === "ready"
-        ? {
-            ...current,
-            school: {
-              ...current.school,
-              fish: [
-                saved,
-                ...current.school.fish.filter((fish) => fish.id !== saved.id),
-              ],
-            },
-          }
-        : current,
-    );
   }, []);
 
   const ready = state.kind === "ready" ? state : null;
@@ -145,42 +128,23 @@ export default function KoiPond() {
       id="guestbook"
       ref={sectionRef}
       className={styles.pond}
-      aria-labelledby="guestbook-title"
+      aria-label="Koi pond"
     >
-      <header className={styles.heading}>
-        <div>
-          <h2 id="guestbook-title">Guestbook pond</h2>
-          <p>Paint a koi and leave it swimming here.</p>
-        </div>
-        <button
-          type="button"
-          className={styles.design}
-          disabled={!ready}
-          onClick={() => setStudio(true)}
-        >
-          <Paintbrush size={15} aria-hidden="true" /> Design a koi
-        </button>
-      </header>
+      <button
+        type="button"
+        className={styles.design}
+        disabled={!ready}
+        onClick={() => setStudio(true)}
+      >
+        <Paintbrush size={15} aria-hidden="true" /> Design a koi
+      </button>
       <div className={styles.stage}>
         <canvas
           ref={canvasRef}
           role="img"
           aria-label="Overhead koi pond with an autumn maple and a footbridge. Tap the water to feed the koi."
         />
-        {ready ? (
-          <>
-            <span className={styles.count}>
-              {templateNames.length + ready.school.fish.length} koi
-            </span>
-            <button
-              type="button"
-              className={styles.feed}
-              onClick={() => ready.world.feed()}
-            >
-              <Fish size={15} aria-hidden="true" /> Feed koi
-            </button>
-          </>
-        ) : (
+        {!ready && (
           <div className={styles.stageMessage} role="status">
             {state.kind === "error" ? (
               <>
@@ -198,33 +162,20 @@ export default function KoiPond() {
           {note}
         </span>
       </div>
-      {ready && ready.school.fish.length > 0 && (
-        <div className={styles.school}>
-          <details>
-            <summary>Koi in this school ({ready.school.fish.length})</summary>
-            <ul>
-              {ready.school.fish.map((fish) => (
-                <li key={fish.id}>{fish.name}</li>
-              ))}
-            </ul>
-          </details>
-          <nav aria-label="Schools of koi">
-            {pages.length > 1 && (
-              <button onClick={() => setPages((p) => p.slice(0, -1))}>
-                Newer koi
-              </button>
-            )}
-            {ready.school.next !== null && (
-              <button
-                onClick={() => setPages((p) => [...p, ready.school.next])}
-              >
-                Earlier koi
-              </button>
-            )}
-          </nav>
-        </div>
+      {ready && (pages.length > 1 || ready.next !== null) && (
+        <nav className={styles.pagination} aria-label="Schools of koi">
+          {pages.length > 1 && (
+            <button onClick={() => setPages((p) => p.slice(0, -1))}>
+              Newer koi
+            </button>
+          )}
+          {ready.next !== null && (
+            <button onClick={() => setPages((p) => [...p, ready.next])}>
+              Earlier koi
+            </button>
+          )}
+        </nav>
       )}
-      <SignatureArchive />
       {studio && ready && (
         <StudioDialog
           templates={ready.world.templates}

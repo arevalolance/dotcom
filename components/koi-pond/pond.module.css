@@ -7,28 +7,8 @@
   margin-bottom: 16px;
   scroll-margin-block: 24px;
 }
-.heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-.heading h2 {
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-}
-.heading p,
-.school {
-  color: #596458;
-  font-size: 12px;
-  line-height: 1.5;
-}
-.heading p {
-  margin-top: 2px;
-}
-.design,
-.feed {
+.design {
+  justify-self: end;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -38,8 +18,6 @@
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
-}
-.design {
   background: #344c3f;
   color: #fffdf0;
   padding: 8px 12px;
@@ -66,34 +44,11 @@
   touch-action: pan-y pinch-zoom;
   cursor: crosshair;
 }
-.count,
-.feed,
 .note {
   position: absolute;
-}
-.count {
-  top: 9px;
-  left: 10px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--background);
-  color: var(--muted-foreground);
-  padding: 3px 7px;
-  font:
-    10px/1.3 ui-monospace,
-    monospace;
-}
-.feed {
-  right: 9px;
-  bottom: 9px;
-  color: #344737;
-  background: #f1efdb;
-  padding: 5px 9px;
-}
-.note {
   bottom: 9px;
   left: 10px;
-  max-width: calc(100% - 106px);
+  max-width: calc(100% - 20px);
   border-radius: 5px;
   padding: 5px 8px;
   background: #f7f5e9;
@@ -116,26 +71,15 @@
   font-size: 13px;
 }
 .stageMessage button,
-.school nav button {
+.pagination button {
   text-decoration: underline;
   cursor: pointer;
 }
-.school {
+.pagination {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-.school summary {
-  cursor: pointer;
-}
-.school ul {
-  margin-top: 5px;
-  padding-left: 15px;
-  overflow-wrap: anywhere;
-  list-style: disc;
-}
-.school nav {
-  display: flex;
+  justify-content: flex-end;
   gap: 8px;
+  color: #596458;
+  font-size: 12px;
+  line-height: 1.5;
 }

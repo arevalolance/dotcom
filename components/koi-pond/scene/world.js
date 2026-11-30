@@ -215,10 +215,6 @@ export function createWorld(canvas, savedDesigns, onFeed, onRelease) {
   );
   return {
     templates: pond.templates,
-    feed() {
-      pond.feed();
-      onFeed();
-    },
     release(design) {
       pond.putDesign(design, true);
     },
