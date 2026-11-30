@@ -1,5 +1,6 @@
-import { TAU, clamp, fromRamp, tint, randomFrom, Shapes, Splats } from "./art.js";
+import { TAU, blend, clamp, fromRamp, noise, tint, randomFrom, Shapes, Splats } from "./art.js";
 import { rock, WATER } from "./terrain.js";
+import { decoratePine } from "./winter.js";
 
 const maple = [
   0x582a30, 0x782d2c, 0x9e332b, 0xbd412b, 0xd9562e, 0xec6c32, 0xf8893e,
@@ -8,9 +9,10 @@ const maple = [
 const pine = [
   0x203e37, 0x2a4c3d, 0x365b43, 0x446b48, 0x547e4c, 0x6b8e53, 0x859f62,
 ];
+const winterMaple = [0x4d3e43, 0x69494b, 0x855958, 0xa36e60, 0xbb8673];
 const bush = [0x425337, 0x53653a, 0x67783f, 0x7c8c47, 0x92a151, 0xb2b65e];
 
-function crown(splats, rng, x, y, z, w, h, d, ramp, clusters, density) {
+function crown(splats, rng, x, y, z, w, h, d, ramp, clusters, density, snowy = false) {
   for (let j = 0; j < clusters; j++) {
     const a = rng() * TAU,
       r = Math.sqrt(rng()),
@@ -25,6 +27,7 @@ function crown(splats, rng, x, y, z, w, h, d, ramp, clusters, density) {
       ry = h * (0.3 + rng() * 0.32),
       rz = d * size;
     const shade = 0.22 + ny * 0.26 - nx * 0.1 + nz * 0.06 + rng() * 0.13;
+    const exposure = snowy ? noise(bx * 1.7, bz * 1.7) + ny * 0.21 : 0;
     for (let i = 0; i < density; i++) {
       const u = rng() * TAU,
         v = 2 * rng() - 1,
@@ -32,10 +35,14 @@ function crown(splats, rng, x, y, z, w, h, d, ramp, clusters, density) {
         lx = Math.cos(u) * g,
         lz = Math.sin(u) * g;
       const scale = (0.29 + rng() * 0.36) * Math.min(rx, rz);
-      const col = fromRamp(
+      let col = fromRamp(
         ramp,
         clamp(shade + 0.26 * v - 0.1 * lx + 0.055 * lz + rng() * 0.13),
       );
+      if (snowy) {
+        const cover = clamp((v * 0.52 + exposure - 0.70) * 2.05);
+        col = blend(col, blend(0xacc4c7, 0xf2f1e8, shade), cover);
+      }
       splats.add(
         bx + lx * rx,
         by + v * ry,
@@ -53,7 +60,7 @@ function tree(shapes, splats, rng, form, x, z, s, pineTree = false) {
     p = (a, b, c) => [x + a * s, y + b * s, z + c * s],
     bark = pineTree ? 0x534638 : 0x5a4033,
     outerBark = pineTree ? 0x797155 : 0x85503b,
-    leaves = pineTree ? pine : maple;
+    leaves = pineTree ? pine : form.winter ? winterMaple : maple;
   const seg = (a, b, r1, r2, col = bark) =>
     shapes.beam(p(...a), p(...b), r1 * s, r2 * s, col, 8);
   for (let i = 0; i < 8; i++) {
@@ -138,7 +145,7 @@ function tree(shapes, splats, rng, form, x, z, s, pineTree = false) {
         fork[2] - Math.sin(heading + 0.5) * 0.28,
       );
       crown(splats, innerLeaves, ...under, spread * s * 0.48, s * 0.13, spread * s * 0.36,
-        leaves, 11, 13);
+        leaves, 11, 13, form.winter);
     } else {
       seg(elbow, end, 0.08, 0.03);
     }
@@ -180,6 +187,7 @@ function tree(shapes, splats, rng, form, x, z, s, pineTree = false) {
         leaves,
         pineTree ? 22 : 28,
         27,
+        form.winter,
       );
     }
   }
@@ -199,23 +207,25 @@ function shrub(splats, rng, form, x, z, s, palette = bush) {
     palette,
     24,
     20,
+    form.winter,
   );
 }
-function lily(shapes, splats, rng, x, z, flower) {
+function lily(shapes, splats, rng, x, z, flower, winter) {
   const r = 0.09 + rng() * 0.11,
     a0 = rng() * TAU,
     y = WATER + 0.035;
   for (let i = 0; i < 10; i++) {
     const a = a0 + i * 0.582,
       b = a + 0.582;
+    const pigment = i % 4 === 0 ? 0x93a95c : 0x819c55;
     shapes.tri(
       [x, y + 0.012, z],
       [x + Math.cos(a) * r, y, z + Math.sin(a) * r],
       [x + Math.cos(b) * r, y, z + Math.sin(b) * r],
-      i % 4 === 0 ? 0x93a95c : 0x819c55,
+      winter ? blend(pigment, 0x536e67, 0.69) : pigment,
     );
   }
-  if (!flower) return;
+  if (!flower || winter) return;
   for (let k = 0; k < 9; k++) {
     const a = (k / 9) * TAU,
       rx = x + Math.cos(a) * 0.045,
@@ -253,7 +263,9 @@ export function plantGarden(form, shapes, splats, rng) {
     [4.55, -2.96, 1.02, true],
     [0.05, -3.88, 0.61, true],
   ]) {
+    const start = plants.centers.length;
     perches.push(tree(shapes, plants, rng, form, x, z, size, evergreen));
+    if (form.winter && evergreen && size >= 1) decoratePine(plants, start, x, z);
     setBendWeights(
       form.height(x, z),
       (evergreen ? 0.019 : 0.027) / size,
@@ -313,6 +325,7 @@ export function plantGarden(form, shapes, splats, rng) {
       size * (0.65 + rng() * 0.44),
       stones[Math.floor(rng() * stones.length)],
       rng() < 0.31,
+      form.winter,
     );
   }
   for (const [x, z, s] of [
@@ -336,6 +349,7 @@ export function plantGarden(form, shapes, splats, rng) {
       s * 0.74,
       0x818574,
       true,
+      form.winter,
     );
   }
   function grassBlade(px, pz, h, lean, angle, width, color) {
@@ -405,7 +419,7 @@ export function plantGarden(form, shapes, splats, rng) {
       const px = x + (rng() - 0.5) * 1.19,
         pz = z + (rng() - 0.5) * 0.75;
       if (form.dist(px, pz) < -0.3)
-        lily(shapes, splats, rng, px, pz, i === 0 || i === 4);
+        lily(shapes, splats, rng, px, pz, i === 0 || i === 4, form.winter);
     }
   }
   // Individual fallen leaves accumulate below the maple and along the shore.
@@ -485,7 +499,7 @@ export function bridgeAndPath(form, shapes, splats, rng) {
         z = zAt(t),
         y = deck(t);
       bridge.box(px, y - 0.11, z, 0.115, 0.65, 0.12, 0xcc482f);
-      bridge.box(px, y + 0.52, z, 0.155, 0.06, 0.157, 0x3d4135);
+      bridge.box(px, y + 0.52, z, 0.155, 0.06, 0.157, form.winter ? 0xd0dbd5 : 0x3d4135);
       if (i === 0 || i === 6)
         bridge.beam(
           [px, y + 0.58, z],
@@ -573,8 +587,8 @@ export function bridgeAndPath(form, shapes, splats, rng) {
       );
   post(1.42, 1.49, 0.32, 0.47, 0x737e70);
   post(1.49, 1.56, 0.57, 0.59, 0x8b9381);
-  post(1.56, 1.7, 0.59, 0.3, 0xa8aa96);
-  post(1.7, 1.8, 0.3, 0.16, 0xa1a28a);
+  post(1.56, 1.7, 0.59, 0.3, form.winter ? 0xb7c9c6 : 0xa8aa96);
+  post(1.7, 1.8, 0.3, 0.16, form.winter ? 0xdce3da : 0xa1a28a);
   post(1.8, 1.88, 0.14, 0.11, 0x858b7b);
   post(1.88, 1.98, 0.083, 0.13, 0x9b9f87);
   post(1.98, 2.11, 0.13, 0.012, 0xb1af95);

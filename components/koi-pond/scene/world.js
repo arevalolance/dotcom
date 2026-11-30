@@ -6,6 +6,7 @@ import { pondLife } from "./koi.js";
 import { guestLetter, studioBrush } from "./pond-icons.js";
 import { pondInsects } from "./pond-insects.js";
 import { pondBirds } from "./pond-birds.js";
+import { isDecemberInManila, snowfall } from "./winter.js";
 
 function lightField(renderer, clouds, water) {
   const size = 1536;
@@ -100,7 +101,11 @@ export function createWorld(
   const rng = randomFrom(seed),
     shapes = new Shapes(),
     splats = new Splats();
-  const form = landform(seed);
+  const winter = isDecemberInManila() || (
+    process.env.NODE_ENV === "development" &&
+    new URLSearchParams(window.location.search).get("season") === "winter"
+  );
+  const form = landform(seed, winter);
   buildTerrain(form, shapes, splats, rng);
   const { foliage, perches } = plantGarden(form, shapes, splats, rng);
   const bridgePosition = bridgeAndPath(form, shapes, splats, rng);
@@ -131,13 +136,14 @@ export function createWorld(
     onRelease,
     onSwim: water.waves.disturb,
   });
-  const leaves = driftingLeaves(form, rng);
-  leaves.update(0);
-  const insects = pondInsects(form);
+  const air = winter ? snowfall(form) : driftingLeaves(form, rng);
+  air.update(0);
+  const insects = winter ? null : pondInsects(form);
   const birds = pondBirds(form, perches);
   const shadows = lightField(renderer, [cloud, foliage], water.bed);
   const garden = new THREE.Group();
-  garden.add(water.bed, water.surface, cloud, foliage, pond.group, leaves.mesh, insects.group, birds.group);
+  garden.add(water.bed, water.surface, cloud, foliage, pond.group, air.mesh, birds.group);
+  if (insects) garden.add(insects.group);
   scene.add(garden);
   pond.update(0, 0);
   const stage = canvas.parentElement;
@@ -253,7 +259,7 @@ export function createWorld(
     camera.bottom = -halfHeight;
     camera.updateProjectionMatrix();
     unitsPerPixel = (camera.right - camera.left) / width;
-    insects.size(unitsPerPixel);
+    insects?.size(unitsPerPixel);
     birds.size(unitsPerPixel);
     letterWidth = Math.min(16, Math.max(11, width * 0.017)) * unitsPerPixel;
     positionBucketButton();
@@ -278,12 +284,13 @@ export function createWorld(
     lastTime = now;
     worldTime += dt;
     birds.update(dt, motionPreference.matches);
+    air.mesh.visible = !winter || !motionPreference.matches;
     if (!motionPreference.matches) {
       breezeTime += dt;
       water.bed.material.uniforms.time.value = breezeTime;
       foliage.material.uniforms.breezeTime.value = breezeTime;
-      leaves.update(breezeTime);
-      insects.update(breezeTime);
+      air.update(breezeTime);
+      insects?.update(breezeTime);
     }
     pond.update(worldTime, dt, readingId);
     water.waves.update(dt);
