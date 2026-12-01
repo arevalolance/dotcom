@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { Shapes, Splats, TAU, mix, tint } from "./art.js";
 
+export const BUCKET_AURA_LAYER = 1;
+
 function shapeMesh(draw, spacing = 0.055) {
   const shapes = new Shapes(),
     cloud = new Splats();
@@ -11,6 +13,13 @@ function shapeMesh(draw, spacing = 0.055) {
 function ringPoint(r, y, i, n, depth = 1) {
   const angle = (TAU * i) / n;
   return [Math.cos(angle) * r, y, Math.sin(angle) * r * depth];
+}
+const parkedHandleAngle = -0.78;
+
+function ruffle(t) {
+  if (t < 0 || t >= 0.68) return 0;
+  const u = t / 0.68;
+  return Math.sin(2 * TAU * u) * (1 - u) ** 2;
 }
 // A small patch of light in the garden's pixel grid, fitted to the wooden rim.
 function bucketAura(rim, depth) {
@@ -48,6 +57,7 @@ function bucketAura(rim, depth) {
   });
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), material);
   mesh.name = "Bucket aura";
+  mesh.layers.set(BUCKET_AURA_LAYER);
   mesh.rotation.x = -Math.PI / 2;
   mesh.scale.set(rim, rim * depth, 1);
   return mesh;
@@ -542,6 +552,12 @@ export function makeKeeper() {
     handle = new THREE.Matrix4();
   const scale = 1.12;
   tub.scale.setScalar(scale);
+  function rustleBucket(idleTime) {
+    // A nudge from inside rocks the staves first; the hinged handle follows.
+    const t = (idleTime + 6) % 8;
+    tub.rotation.z = 0.13 * ruffle(t);
+    bail.rotation.x = parkedHandleAngle + 0.23 * ruffle(t - 0.06);
+  }
   function pose(
     walk,
     { lean, lift, tilt, brace, opacity, grounded, grip },
@@ -600,7 +616,7 @@ export function makeKeeper() {
     );
     tub.rotation.set(tilt * (1 - grounded), -twist * 0.45, -sway * 0.45, "YXZ");
     tub.updateMatrix();
-    bail.rotation.x = mix(mix(-0.16, -1.49, brace), -0.78, grounded);
+    bail.rotation.x = mix(mix(-0.16, -1.49, brace), parkedHandleAngle, grounded);
     bail.updateMatrix();
     handle.multiplyMatrices(tub.matrix, bail.matrix);
     const handAngle = Math.PI * mix(0.34, 0.59, brace);
@@ -642,5 +658,5 @@ export function makeKeeper() {
       );
     }
   }
-  return { root, tub, liquid, aura, pose };
+  return { root, tub, liquid, aura, pose, rustleBucket };
 }

@@ -155,7 +155,7 @@ export default function KoiPond() {
         <canvas
           ref={canvasRef}
           role="img"
-          aria-label="Overhead koi pond with a maple and a footbridge. Select a guest’s koi to read its message, or tap the water to feed the koi."
+          aria-label="Overhead koi pond with an autumn maple and a footbridge. Select a guest’s koi to read its message, or tap the water to feed the koi."
         />
         {ready?.entries.map((entry) => (
           <KoiEntryButton key={entry.id} entry={entry} world={ready.world} />

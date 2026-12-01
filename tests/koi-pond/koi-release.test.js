@@ -14,7 +14,7 @@ import { landform, WATER } from "../../components/koi-pond/scene/terrain.js";
 function garden(seed) {
   const form = landform(seed),
     rng = randomFrom(seed);
-  const bridgePosition = bridgeAndPath(form, new Shapes(), new Splats(), rng);
+  const { bridgePosition } = bridgeAndPath(form, new Shapes(), new Splats(), rng);
   const events = [];
   let reduced = false,
     time = 0;
@@ -60,6 +60,37 @@ function garden(seed) {
     },
   };
 }
+
+test("the parked bucket rocks briefly, settles, and gives way to pickup or reduced motion", () => {
+  const { pond, advance, reduce, design } = garden(28471);
+  const tub = pond.parkedBucket;
+  const handle = tub.getObjectByName("Bamboo handle");
+  const home = tub.getWorldPosition(new Vector3());
+  const restingHandle = handle.rotation.x;
+  function atRest() {
+    assert(Math.abs(tub.rotation.z) < 1e-6);
+    assert(Math.abs(handle.rotation.x - restingHandle) < 1e-6);
+  }
+
+  advance(2.04);
+  assert(Math.abs(tub.rotation.z) > 0.02);
+  assert.equal(handle.rotation.x, restingHandle);
+  advance(0.07);
+  assert(Math.abs(handle.rotation.x - restingHandle) > 0.02);
+  assert(tub.getWorldPosition(new Vector3()).distanceTo(home) < 1e-6);
+  advance(0.8);
+  atRest();
+  advance(7.16);
+  assert(Math.abs(tub.rotation.z) > 0.02);
+  pond.putDesign(design("Haru", 2), true);
+  atRest();
+  assert.equal(pond.parkedBucket, null);
+  reduce();
+  advance(0.05);
+  assert.equal(pond.parkedBucket, tub);
+  advance(2.1);
+  atRest();
+});
 
 test("the keeper carries the painted fish inside the bucket, then hands that same fish to the school", () => {
   for (const seed of [0, 28471, 999999]) {

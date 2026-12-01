@@ -218,6 +218,8 @@ export function keeperReleases(
   }
   function update(dt, reduced) {
     if (!current) {
+      elapsed = reduced ? 0 : elapsed + dt;
+      keeper.rustleBucket(elapsed);
       if (!reduced) keeper.aura.material.uniforms.time.value += dt;
       return;
     }

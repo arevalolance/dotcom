@@ -1,0 +1,148 @@
+.viewer {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: 100dvh;
+  background: #f4f2eb;
+  color: #393b31;
+  isolation: isolate;
+}
+.viewer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  touch-action: none;
+  cursor: grab;
+}
+.viewer canvas:active { cursor: grabbing; }
+/* OrbitControls sets an inline cursor on the canvas. Keep it out of recordings. */
+.viewer[data-clean="true"] canvas { cursor: none !important; outline: none; }
+.header {
+  position: absolute;
+  inset: max(20px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) auto max(24px, env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+.header h1 {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -.055em;
+}
+.tools, .controls, .shots, .viewer button {
+  display: flex;
+  align-items: center;
+}
+.tools {
+  position: relative;
+  gap: 6px;
+  pointer-events: auto;
+}
+.viewer button {
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 7px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  letter-spacing: -.02em;
+  cursor: pointer;
+}
+.viewer button:focus-visible, .viewer canvas:focus-visible {
+  outline: 2px solid #456044;
+  outline-offset: -2px;
+}
+.viewer[data-clean="true"] canvas:focus-visible { outline: none; }
+.tools button { background: #e8e6de; }
+.tools kbd { font: 10px/1.3 monospace; border: 1px solid #bdbcb1; border-radius: 3px; padding: 1px 3px; }
+.dock {
+  position: absolute;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  white-space: nowrap;
+}
+.controls {
+  gap: 6px;
+  padding: 4px;
+  border-radius: 11px;
+  background: #faf9f4;
+  border: 1px solid #dad8ce;
+  box-shadow: 0 2px 6px #393b310c;
+}
+.shots { gap: 2px; }
+.shots button[aria-pressed="true"] { background: #343a31; color: #fffdf3; }
+.controls .orbit { border-left: 1px solid #deddd4; border-radius: 0 7px 7px 0; }
+.orbit[aria-pressed="true"] { color: #345d38; }
+.dock p { margin-top: 8px; color: #64675d; font-size: 12px; }
+.dock p span { padding: 0 3px; }
+@media (hover: none) {
+  .recordHint { display: none; }
+}
+.status {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  font-size: 14px;
+}
+.status button { display: inline-flex; text-decoration: underline; }
+@media (hover: hover) {
+  .viewer button:hover { background: #e4e3d9; }
+  .shots button[aria-pressed="true"]:hover { background: #343a31; }
+}
+@media (max-width: 520px) {
+  .header { inset-inline: 12px; }
+  .viewer button { min-height: 44px; padding-inline: 9px; font-size: 12px; gap: 4px; }
+  .tools kbd { display: none; }
+  .controls, .shots { gap: 0; }
+  .dock { max-width: calc(100% - 12px); }
+}
+@media (max-width: 340px) {
+  .viewer button { padding-inline: 6px; }
+}
+
+.heading { display: flex; align-items: center; gap: 16px; }
+.header h1 { text-shadow: 0 1px 3px #f4f2eb90; }
+.viewer[data-sky="moonrise"] .header h1 {
+  color: #fff4d8;
+  text-shadow: 0 1px 3px #26354d;
+}
+.skyPicker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 7px;
+  background: #f5f3e9f5;
+  padding-left: 10px;
+  font-size: 13px;
+  pointer-events: auto;
+}
+.skyPicker span { color: #5b6152; }
+.skyPicker select {
+  appearance: none;
+  background: transparent;
+  padding: 0 26px 0 7px;
+  min-height: 40px;
+  font: inherit;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.skyPicker select:focus-visible { outline: 2px solid #456044; outline-offset: -2px; }
+.skyPicker svg { position: absolute; right: 8px; pointer-events: none; }
+.dock p { display: table; margin-inline: auto; padding: 2px 8px; border-radius: 4px; background: #f5f3e9ec; }
+@media (max-width: 580px) {
+  .tools button { min-width: 44px; min-height: 44px; }
+  .header { display: grid; grid-template-columns: 1fr auto; gap: 5px 8px; }
+  .heading { display: contents; }
+  .tools { grid-column: 2; grid-row: 1; }
+  .skyPicker { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+  .skyPicker select { min-height: 44px; }
+}

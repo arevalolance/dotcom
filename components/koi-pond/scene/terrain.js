@@ -4,7 +4,7 @@ import { swimWaves } from "./swim-waves.js";
 
 export const WATER = 0.09;
 const moss = [0x405937, 0x54703e, 0x6a8545, 0x819849, 0x9aaa59, 0xb7b967];
-export function landform(seed, winter = false) {
+export function landform(seed) {
   const phase = (seed % 271) * 0.077,
     cx = 0.28,
     cz = 0.22;
@@ -51,14 +51,9 @@ export function landform(seed, winter = false) {
       1 -
       0.17 * Math.exp(-((x + 4.2) ** 2 + (z + 2.6) ** 2) * 0.4) -
       0.19 * Math.exp(-((x - 4.6) ** 2 + (z + 2.7) ** 2) * 0.7);
-    const grass = fromRamp(moss, n);
-    if (winter) {
-      const cover = clamp((n - 0.31) * 3.5 + 0.04 * clamp(dist(x, z)));
-      return tint(blend(blend(grass, 0x607671, 0.64), 0xe5ece6, cover), shade);
-    }
-    return tint(grass, shade);
+    return tint(fromRamp(moss, n), shade);
   }
-  return { cx, cz, shore, edge, dist, height, color, phase, winter };
+  return { cx, cz, shore, edge, dist, height, color, phase };
 }
 
 export function buildTerrain(form, shapes, splats, rng) {
@@ -217,8 +212,15 @@ export function createWater(form) {
         gl_FragColor=vec4(c,1.);
       }`,
   });
-  const bed = new THREE.Mesh(geom, mat);
-  bed.position.y = -1.05;
+  // Bring the bottom up to the bank so an oblique camera sees a closed basin.
+  const basin = geom.clone();
+  const bottom = basin.getAttribute("position");
+  for (let i = 0; i < bottom.count; i++) {
+    const shoreHeight = form.height(bottom.getX(i), bottom.getZ(i));
+    const slope = THREE.MathUtils.smoothstep(depths[i], 0, 0.15);
+    bottom.setY(i, mix(shoreHeight, WATER - 1.05, slope));
+  }
+  const bed = new THREE.Mesh(basin, mat);
   geom.computeBoundingBox();
   const waves = swimWaves(geom.boundingBox);
   const surface = new THREE.Mesh(geom, new THREE.ShaderMaterial({
@@ -278,7 +280,6 @@ export function rock(
   rz,
   base,
   mossy = false,
-  snowy = false,
 ) {
   const n = 6 + Math.floor(rng() * 3),
     offset = rng() * TAU;
@@ -319,7 +320,7 @@ export function rock(
       rings[2][i],
       rings[2][j],
       top,
-      tint(snowy ? 0xc9d6d3 : mossy ? blend(base, 0x91a054, 0.5) : base, 1.04 + rng() * 0.12),
+      tint(mossy ? blend(base, 0x91a054, 0.5) : base, 1.04 + rng() * 0.12),
     );
   }
   for (let i = 0; i < 18; i++) {
@@ -333,7 +334,7 @@ export function rock(
       s,
       0.012,
       s * 0.8,
-      tint(snowy ? 0xdfe6df : mossy ? 0x9eaa5b : base, 0.92 + rng() * 0.32),
+      tint(mossy ? 0x9eaa5b : base, 0.92 + rng() * 0.32),
     );
   }
 }

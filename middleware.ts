@@ -9,6 +9,7 @@ export function middleware(request: NextRequest) {
     '/',
     // '/writing',
     '/hobbies',
+    '/pond-viewer',
     '/feed.xml',
     '/robots.txt',
     '/sitemap.xml',
