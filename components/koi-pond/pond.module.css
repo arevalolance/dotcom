@@ -145,21 +145,56 @@
     outline: 2px solid Highlight;
   }
 }
-.note {
+/* A blurred snapshot of the garden holds the pond's place until the live
+   scene paints, then the two crossfade. The scene is seeded, so it matches. */
+.placeholder {
   position: absolute;
-  bottom: 9px;
-  left: 10px;
-  max-width: calc(100% - 20px);
-  border-radius: 5px;
-  padding: 5px 8px;
-  background: #f7f5e9;
-  color: #334938;
-  font-size: 12px;
-  overflow-wrap: anywhere;
+  inset: 0;
+  z-index: -1;
+  background: url("/static/koi-pond-preview.webp") center / contain no-repeat;
+  filter: blur(14px) saturate(0.85);
+  opacity: 0.7;
+  transition: opacity 700ms ease-out;
   pointer-events: none;
 }
-.note:empty {
-  padding: 0;
+.stage[data-state="loading"] .placeholder {
+  animation: pondBreathe 2.4s ease-in-out infinite alternate;
+}
+.stage[data-state="ready"] .placeholder {
+  opacity: 0;
+}
+.stage[data-state="error"] .placeholder {
+  opacity: 0.35;
+}
+@keyframes pondBreathe {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 0.8;
+  }
+}
+.stage canvas {
+  opacity: 0;
+  transition: opacity 700ms ease-out;
+}
+.stage[data-state="ready"] canvas {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .placeholder,
+  .stage canvas {
+    animation: none !important;
+    transition-duration: 200ms;
+  }
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 .stageMessage {
   position: absolute;

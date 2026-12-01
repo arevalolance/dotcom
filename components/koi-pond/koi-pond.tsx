@@ -30,14 +30,6 @@ export default function KoiPond() {
   const [studio, setStudio] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<PondState>({ kind: "loading" });
-  const [note, setNote] = useState("");
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  const announce = useCallback((message: string) => {
-    clearTimeout(timer.current);
-    setNote(message);
-    timer.current = setTimeout(() => setNote(""), 3500);
-  }, []);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -64,7 +56,6 @@ export default function KoiPond() {
     return () => {
       observer.disconnect();
       window.removeEventListener("hashchange", checkStudioLink);
-      clearTimeout(timer.current);
     };
   }, []);
 
@@ -73,8 +64,6 @@ export default function KoiPond() {
     if (!nearby || !canvas) return;
     let active = true;
     setState({ kind: "loading" });
-    setNote("");
-    clearTimeout(timer.current);
     async function load(canvas: HTMLCanvasElement) {
       const [module, fish] = await Promise.all([
         import("./scene/world"),
@@ -83,18 +72,7 @@ export default function KoiPond() {
       if (!active) return;
       const entries = fish.filter((koi) => koi.creator || koi.message);
       try {
-        const world = module.createWorld(
-          canvas,
-          fish,
-          () => announce("Food scattered"),
-          (name: string, phase: string) =>
-            announce(
-              phase === "carrying"
-                ? `The keeper is bringing ${name}.`
-                : `${name} joined the pond.`,
-            ),
-          setBucket,
-        );
+        const world = module.createWorld(canvas, fish, setBucket);
         worldRef.current = world;
         setState({ kind: "ready", world, entries });
       } catch {
@@ -110,7 +88,7 @@ export default function KoiPond() {
       worldRef.current?.dispose();
       worldRef.current = null;
     };
-  }, [nearby, attempt, announce]);
+  }, [nearby, attempt]);
 
   const dismiss = useCallback(() => {
     setStudio(false);
@@ -151,7 +129,7 @@ export default function KoiPond() {
       tabIndex={-1}
       aria-label="Koi pond"
     >
-      <div className={styles.stage}>
+      <div className={styles.stage} data-state={state.kind}>
         <canvas
           ref={canvasRef}
           role="img"
@@ -177,40 +155,33 @@ export default function KoiPond() {
             <span className={styles.bucketLabel}>Design your own koi</span>
           </button>
         )}
-        {!ready && (
-          <div
-            className={
-              state.kind === "still" ? styles.stillPond : styles.stageMessage
-            }
-          >
-            {state.kind === "still" ? (
-              <>
-                <p>
-                  The garden needs WebGL 2 to show the swimming koi.{" "}
-                  <button
-                    type="button"
-                    onClick={() => setAttempt((n) => n + 1)}
-                  >
-                    Retry
-                  </button>
-                </p>
-                <StillPondEntries entries={state.entries} />
-              </>
-            ) : state.kind === "error" ? (
-              <>
-                <span role="status">{state.message}</span>{" "}
-                <button type="button" onClick={() => setAttempt((n) => n + 1)}>
-                  Retry
-                </button>
-              </>
-            ) : (
-              <span role="status">Opening the garden…</span>
-            )}
+        {state.kind !== "still" && (
+          <div className={styles.placeholder} aria-hidden="true" />
+        )}
+        {state.kind === "loading" && (
+          <span role="status" className={styles.srOnly}>
+            Loading the koi pond
+          </span>
+        )}
+        {state.kind === "still" && (
+          <div className={styles.stillPond}>
+            <p>
+              The garden needs WebGL 2 to show the swimming koi.{" "}
+              <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+                Retry
+              </button>
+            </p>
+            <StillPondEntries entries={state.entries} />
           </div>
         )}
-        <span role="status" className={styles.note}>
-          {note}
-        </span>
+        {state.kind === "error" && (
+          <div className={styles.stageMessage}>
+            <span role="status">{state.message}</span>{" "}
+            <button type="button" onClick={() => setAttempt((n) => n + 1)}>
+              Retry
+            </button>
+          </div>
+        )}
       </div>
       {ready && ready.entries.length > 0 && (
         <p className={styles.touchHint}>Tap the water to find messages.</p>

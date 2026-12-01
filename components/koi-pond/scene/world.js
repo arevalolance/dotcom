@@ -3,14 +3,8 @@ import { createGarden } from "./garden.js";
 import { BUCKET_AURA_LAYER } from "./keeper.js";
 import { guestLetter, studioBrush } from "./pond-icons.js";
 
-export function createWorld(
-  canvas,
-  savedDesigns,
-  onFeed,
-  onRelease,
-  onBucketPosition,
-) {
-  const livingGarden = createGarden(canvas, savedDesigns, { onRelease });
+export function createWorld(canvas, savedDesigns, onBucketPosition) {
+  const livingGarden = createGarden(canvas, savedDesigns);
   const { garden, footprint, motionPreference, form, pond } = livingGarden;
   const camera = new THREE.OrthographicCamera(-10, 10, 7, -7, 0.1, 100);
   camera.layers.enable(BUCKET_AURA_LAYER);
@@ -173,7 +167,6 @@ export function createWorld(
     if (form.dist(x, z) >= -0.63) return;
     if (event.pointerType === "touch") touchRevealUntil = performance.now() + 4000;
     pond.feed(x, z);
-    onFeed();
   }, { signal: events.signal });
   function trackPointer(event) {
     pointerInPond = event.pointerType === "touch" || event.target.closest("button:not([data-koi-entry])")
