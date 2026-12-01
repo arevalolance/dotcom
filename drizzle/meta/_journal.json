@@ -8,6 +8,20 @@
       "when": 1763128504000,
       "tag": "0000_add_location_to_guestbook_entries",
       "breakpoints": false
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796027536481,
+      "tag": "0001_add_guestbook_koi",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796035319846,
+      "tag": "0002_koi_guestbook_signatures",
+      "breakpoints": true
     }
   ]
 }

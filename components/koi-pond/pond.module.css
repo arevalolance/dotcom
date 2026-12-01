@@ -1,0 +1,187 @@
+@font-face {
+  font-family: "Pixelify Sans";
+  src: url("/static/fonts/pixelify-sans-latin-500.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+.pond {
+  align-self: center;
+  width: 100vw;
+  max-width: 1080px;
+  display: grid;
+  gap: 4px;
+  scroll-margin-block: 24px;
+}
+.pond:focus {
+  outline: none;
+}
+.bucket {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  min-width: 44px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.bucket:focus-visible {
+  outline: 2px solid #fff7dc;
+  box-shadow: 0 0 0 3px #41513c;
+}
+.bucketLabel {
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 5px 3px;
+  white-space: nowrap;
+  color: #f1dfba;
+  font: 500 13px/16px "Pixelify Sans", ui-monospace, monospace;
+  text-shadow: -1px 0 #384039, 1px 0 #384039, 0 -1px #384039, 0 1px #384039;
+  transition: color 220ms ease-out;
+}
+@media (max-width: 560px) {
+  .bucketLabel {
+    left: 20%;
+    top: calc(50% + 14px);
+    transform: none;
+    padding: 1px 0;
+    font-size: 12px;
+  }
+}
+.bucket:focus-visible .bucketLabel {
+  color: #fff6d9;
+}
+@media (hover: hover) {
+  .bucket:hover .bucketLabel {
+    color: #fff6d9;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bucketLabel {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  .bucketLabel {
+    background: ButtonFace;
+    color: ButtonText;
+    text-shadow: none;
+  }
+}
+.stage {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1.55;
+}
+@media (hover: hover) and (pointer: fine) {
+  .stage {
+    max-height: 568px;
+  }
+}
+.stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  touch-action: pan-y pinch-zoom;
+  cursor: default;
+}
+.fishButton {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: max(28px, var(--fish-length));
+  height: max(24px, calc(var(--fish-length) * 0.4));
+  transform: translate(-50%, -50%) rotate(var(--heading));
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.fishButton[hidden] {
+  display: none;
+}
+.fishButton:focus-visible {
+  outline: none;
+}
+.letterTarget {
+  visibility: hidden;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 32px;
+  height: 32px;
+  transform: translate(-50%, -50%) rotate(calc(0rad - var(--heading))) translate(var(--letter-x), var(--letter-y));
+}
+.fishButton[data-letter-visible] .letterTarget {
+  visibility: visible;
+}
+.touchHint {
+  display: none;
+}
+@media (hover: none) and (pointer: coarse) {
+  .touchHint {
+    display: block;
+    color: var(--muted-foreground);
+    font-size: 12px;
+    text-align: center;
+  }
+}
+@media (pointer: coarse) {
+  .letterTarget {
+    width: 40px;
+    height: 40px;
+  }
+}
+@media (forced-colors: active) {
+  .fishButton:focus-visible .letterTarget {
+    outline: 2px solid Highlight;
+  }
+}
+.note {
+  position: absolute;
+  bottom: 9px;
+  left: 10px;
+  max-width: calc(100% - 20px);
+  border-radius: 5px;
+  padding: 5px 8px;
+  background: #f7f5e9;
+  color: #334938;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+.note:empty {
+  padding: 0;
+}
+.stageMessage {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 24px;
+  text-align: center;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.stageMessage button,
+.stillPond button {
+  text-decoration: underline;
+  cursor: pointer;
+}
+.stillPond {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  padding: 12px;
+  color: var(--muted-foreground);
+  text-align: center;
+  font-size: 13px;
+}

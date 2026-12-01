@@ -16,7 +16,7 @@
     "typecheck": "tsc --noEmit",
     "format:write": "prettier --write \"**/*.{ts,tsx,mdx}\" --cache",
     "format:check": "prettier --check \"**/*.{ts,tsx,mdx}\" --cache",
-    "test": "pnpm build",
+    "test": "node --test tests/koi-pond/*.test.js && pnpm build",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
@@ -61,6 +61,7 @@
     "@vercel/blob": "^1.1.1",
     "@vercel/og": "^0.5.20",
     "@vercel/speed-insights": "^1.2.0",
+    "allo-font": "1.1.1",
     "autoprefixer": "10.4.14",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -106,7 +107,9 @@
     "tailwind-merge": "^1.14.0",
     "tailwindcss": "^4.1.11",
     "tailwindcss-animate": "^1.0.7",
+    "three": "0.187.0",
     "typescript": "5.1.6",
+    "unique-names-generator": "4.7.1",
     "vaul": "^1.1.2",
     "zod": "^3.25.74"
   },
@@ -118,5 +121,10 @@
     "prettier": "3.0.1",
     "tw-animate-css": "^1.3.5"
   },
-  "packageManager": "pnpm@9.12.0+sha512.4abf725084d7bcbafbd728bfc7bee61f2f791f977fd87542b3579dcb23504d170d46337945e4c66485cd12d588a0c0e570ed9c477e7ccdd8507cf05f3f92eaca"
+  "packageManager": "pnpm@9.12.0+sha512.4abf725084d7bcbafbd728bfc7bee61f2f791f977fd87542b3579dcb23504d170d46337945e4c66485cd12d588a0c0e570ed9c477e7ccdd8507cf05f3f92eaca",
+  "pnpm": {
+    "patchedDependencies": {
+      "@contentlayer/cli@0.3.4": "patches/@contentlayer__cli@0.3.4.patch"
+    }
+  }
 }

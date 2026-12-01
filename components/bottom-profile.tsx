@@ -5,7 +5,7 @@ import Image from "next/image"
 import Link from "next/link"
 
 import { Marquee } from "@/components/magicui/marquee"
-import GuestbookGrid from "@/components/guestbook-grid"
+import KoiPond from "@/components/koi-pond/koi-pond"
 
 const companies = [
   { src: "/work/cobi.svg", alt: "Cobi", url: "https://hellocobi.com" },
@@ -34,8 +34,8 @@ const companies = [
 
 export default function BottomProfile() {
   return (
-    <div className="w-full flex flex-col gap-3 sticky bottom-4">
-      <GuestbookGrid />
+    <div className="w-full flex flex-col gap-3">
+      <KoiPond />
       <div className="relative">
         <div className="[mask-image:linear-gradient(to_right,transparent,black_48px,black_calc(100%-48px),transparent)]">
           <Marquee pauseOnHover className="[--duration:20s]">
